@@ -329,19 +329,19 @@ jobs:
 
           cli = Path("manager-src/userspace/ksud/src/cli.rs")
           src = cli.read_text()
-          src, n = re.subn(r"(?ms)^    /// Authorize a manager using its package, certificate size and SHA-256\\n    Add \\{.*?^    \\},\\n", "", src)
+          src, n = re.subn(r"(?ms)^    /// Authorize a manager using its package, certificate size and SHA-256\n    Add \{.*?^    \},\n", "", src)
           assert n == 1, f"ksud Manager::Add variant removal count: {n}"
-          src, n = re.subn(r"(?ms)^            Manager::Add \\{.*?^            \\} => crate::dynamic_manager::manager_add\\(&package, cert_size, &hash\\),\\n", "", src)
+          src, n = re.subn(r"(?ms)^            Manager::Add \{.*?^            \} => crate::dynamic_manager::manager_add\(&package, cert_size, &hash\),\n", "", src)
           assert n == 1, f"ksud Manager::Add dispatch removal count: {n}"
           cli.write_text(src)
 
           dynamic = Path("manager-src/userspace/ksud/src/dynamic_manager.rs")
           src = dynamic.read_text()
-          src, n = re.subn(r"(?ms)^pub fn manager_add\\(.*?^\\}\\n\\n", "", src)
+          src, n = re.subn(r"(?ms)^pub fn manager_add\(.*?^\}\n\n", "", src)
           assert n == 1, f"ksud manager_add implementation removal count: {n}"
-          src, n = re.subn(r"(?ms)^fn lookup_package_uid\\(.*?^\\}\\n\\n", "", src)
+          src, n = re.subn(r"(?ms)^fn lookup_package_uid\(.*?^\}\n\n", "", src)
           assert n == 1, f"unused package UID lookup removal count: {n}"
-          src, n = re.subn(r"(?ms)^fn copy_manager_string.*?^\\}\\n\\n", "", src)
+          src, n = re.subn(r"(?ms)^fn copy_manager_string.*?^\}\n\n", "", src)
           # copy_manager_string is still needed by manager_remove; keep it.
           if n:
               raise SystemExit("unexpected removal of shared manager string helper")
@@ -479,7 +479,7 @@ jobs:
 
           main = Path("userspace/ksud/src/main.rs")
           text = main.read_text()
-          text, count = re.subn(r"(?m)^#\\[cfg\\(target_os = \"android\"\\)\\]\\nmod dynamic_manager;\\n", "", text)
+          text, count = re.subn(r"(?m)^#\[cfg\(target_os = \"android\"\)\]\nmod dynamic_manager;\n", "", text)
           assert count == 1, f"dynamic_manager module declaration: {count}"
           main.write_text(text)
           Path("userspace/ksud/src/dynamic_manager.rs").unlink()
@@ -488,43 +488,43 @@ jobs:
           app = Path("manager/app/src/main/java/com/sukisu/nova")
           routes = app / "ui/navigation3/Routes.kt"
           text = routes.read_text()
-          text, count = re.subn(r"(?ms)^    @Parcelize\\n    @Serializable\\n    data object DynamicManagers : Route\\n\\n", "", text)
+          text, count = re.subn(r"(?ms)^    @Parcelize\n    @Serializable\n    data object DynamicManagers : Route\n\n", "", text)
           assert count == 1, f"DynamicManagers route: {count}"
           routes.write_text(text)
 
           activity = app / "ui/MainActivity.kt"
           text = activity.read_text()
-          text, count = re.subn(r"(?m)^import com\\.sukisu\\.nova\\.ui\\.screen\\.dynamicmanagers\\.DynamicManagersScreen\\n", "", text)
+          text, count = re.subn(r"(?m)^import com\.sukisu\.nova\.ui\.screen\.dynamicmanagers\.DynamicManagersScreen\n", "", text)
           assert count == 1, f"DynamicManagers import: {count}"
-          text, count = re.subn(r"(?m)^\\s*entry<Route\\.DynamicManagers>\\(swipeDismiss = swipeDismiss\\) \\{ DynamicManagersScreen\\(\\) \\}\\n", "", text)
+          text, count = re.subn(r"(?m)^\s*entry<Route\.DynamicManagers>\(swipeDismiss = swipeDismiss\) \{ DynamicManagersScreen\(\) \}\n", "", text)
           assert count == 1, f"DynamicManagers navigation entry: {count}"
           activity.write_text(text)
 
           catalog = app / "ui/screen/extensions/ExtensionCatalog.kt"
           text = catalog.read_text()
-          text, count = re.subn(r"(?ms)^        ExtensionDescriptor\\(\\n            wireName = \"dynamic_manager\",.*?^        \\),\\n", "", text)
+          text, count = re.subn(r"(?ms)^        ExtensionDescriptor\(\n            wireName = \"dynamic_manager\",.*?^        \),\n", "", text)
           assert count == 1, f"dynamic_manager extension descriptor: {count}"
           catalog.write_text(text)
 
           ai = app / "ai/host/AiFeatureCatalog.kt"
           text = ai.read_text()
-          text, count = re.subn(r"(?ms)^            entry\\(\\n                id = \"dynamic_managers\",.*?^            \\),\\n", "", text)
+          text, count = re.subn(r"(?ms)^            entry\(\n                id = \"dynamic_managers\",.*?^            \),\n", "", text)
           assert count == 1, f"dynamic_managers AI feature: {count}"
           ai.write_text(text)
 
           ai_ext = app / "ai/host/AiExtensionsController.kt"
           text = ai_ext.read_text()
           for line in (
-              "import com.sukisu.nova.ui.util.addDynamicManager\\n",
-              "import com.sukisu.nova.ui.util.getDynamicManagerSignature\\n",
-              "import com.sukisu.nova.ui.util.getDynamicManagers\\n",
-              "import com.sukisu.nova.ui.util.removeDynamicManager\\n",
-              "import com.sukisu.nova.ui.util.setDynamicManagersEnabled\\n",
+              "import com.sukisu.nova.ui.util.addDynamicManager\n",
+              "import com.sukisu.nova.ui.util.getDynamicManagerSignature\n",
+              "import com.sukisu.nova.ui.util.getDynamicManagers\n",
+              "import com.sukisu.nova.ui.util.removeDynamicManager\n",
+              "import com.sukisu.nova.ui.util.setDynamicManagersEnabled\n",
           ):
               text = text.replace(line, "")
-          text, count = re.subn(r"(?m)^\\s*val dynamicManagers = runCatching \\{ getDynamicManagers\\(\\) \\}\\.getOrNull\\(\\)\\n", "", text)
+          text, count = re.subn(r"(?m)^\s*val dynamicManagers = runCatching \{ getDynamicManagers\(\) \}\.getOrNull\(\)\n", "", text)
           assert count == 1, f"AI dynamicManagers snapshot: {count}"
-          text, count = re.subn(r"(?ms)^\\s*put\\(\"dynamic_managers\", buildJsonObject \\{.*?^\\s*\\}\\)\\n", "", text)
+          text, count = re.subn(r"(?ms)^\s*put\(\"dynamic_managers\", buildJsonObject \{.*?^\s*\}\)\n", "", text)
           assert count == 1, f"AI dynamic_managers output: {count}"
           ai_ext.write_text(text)
 
