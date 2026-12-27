@@ -269,7 +269,7 @@ jobs:
           export ANDROID_HOME="$SDK_ROOT" ANDROID_SDK_ROOT="$SDK_ROOT"
           export PATH="$SDK_ROOT/cmdline-tools/latest/bin:$PATH"
           yes | sdkmanager --licenses >/dev/null 2>&1 || true
-          sdkmanager --channel=3 'ndk;30.0.16248370' 'platforms;android-37.2' 'build-tools;37.0.0'
+          sdkmanager --channel=3 'ndk;30.0.16248370' 'platforms;android-37.2' 'build-tools;37.0.0' 'cmake;3.22.1'
           echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/30.0.16248370" >> "$GITHUB_ENV"
           sudo apt-get update
           sudo apt-get install -y clang libclang-dev
@@ -281,6 +281,22 @@ jobs:
           rustup default stable
           rustup target add aarch64-linux-android
           echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+
+      - name: Verify Manager toolchain after runner cleanup
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          test -x "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android26-clang"
+          test -x "$ANDROID_HOME/build-tools/37.0.0/apksigner"
+          test -x "$ANDROID_HOME/cmake/3.22.1/bin/cmake"
+          command -v rustup
+          command -v cargo
+          command -v clang
+          command -v bindgen || true
+          rustc --version
+          cargo --version
+          clang --version
 
       - name: Build arm64 ksud and Manager APK
         working-directory: manager-src
