@@ -255,7 +255,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          SDK_ROOT="${ANDROID_HOME:-$RUNNER_TEMP/android-sdk}"
+          SDK_ROOT="$RUNNER_TEMP/android-sdk"
           mkdir -p "$SDK_ROOT/cmdline-tools"
           if ! command -v sdkmanager >/dev/null 2>&1; then
             curl -fL --retry 3 "https://dl.google.com/android/repository/commandlinetools-linux-13114758_latest.zip" -o "$RUNNER_TEMP/android-cmdline-tools.zip"
