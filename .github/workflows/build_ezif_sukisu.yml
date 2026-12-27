@@ -15,7 +15,7 @@ jobs:
     timeout-minutes: 120
     env:
       CCACHE_DIR: ${{ github.workspace }}/.ccache-ezif
-      CCACHE_MAXSIZE: 2G
+      CCACHE_MAXSIZE: 8G
       CCACHE_COMPILERCHECK: content
       KBUILD_BUILD_TIMESTAMP: 'Mon Nov 30 00:00:00 UTC 2026'
     steps:
