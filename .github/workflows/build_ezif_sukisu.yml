@@ -178,13 +178,13 @@ jobs:
           if script.count(clone) != 1:
               raise SystemExit('Expected one Samsung source checkout')
           cached_checkout = '''if [ -d common/.git ]; then
-          \\tgit -C common reset --hard dbb1ce47f0ea615acb2a8e70555c5347206016c6 || exit 1
-          \\tgit -C common clean -ffdx || exit 1
+          \tgit -C common reset --hard dbb1ce47f0ea615acb2a8e70555c5347206016c6 || exit 1
+          \tgit -C common clean -ffdx || exit 1
           else
-          \\tgit clone https://github.com/dx4m/android-kernel-samsung-e1s.git -b "$1" common || exit 1
-          \\tgit -C common checkout --detach dbb1ce47f0ea615acb2a8e70555c5347206016c6 || exit 1
+          \tgit clone https://github.com/dx4m/android-kernel-samsung-e1s.git -b "$1" common || exit 1
+          \tgit -C common checkout --detach dbb1ce47f0ea615acb2a8e70555c5347206016c6 || exit 1
           fi
-          \\tgrep -qx "SAMPATCHLEVEL = EZIF" common/Makefile || exit 1'''
+          \tgrep -qx "SAMPATCHLEVEL = EZIF" common/Makefile || exit 1'''
           script = script.replace(clone, cached_checkout)
           marker = '\tgetEverything\n'
           if script.count(marker) != 2:
