@@ -419,6 +419,7 @@ jobs:
       - name: Verify source and artifacts
         shell: bash
         run: |
+          set -euo pipefail
           test "$(git -C kernelbuild/common rev-parse HEAD)" = dbb1ce47f0ea615acb2a8e70555c5347206016c6
           grep -qx 'SAMPATCHLEVEL = EZIF' kernelbuild/common/Makefile
           grep -qx 'CONFIG_KSU=y' out/.config
@@ -426,18 +427,11 @@ jobs:
           grep -Fx 'KSU_EXPECTED_SIZE := 0x3e5' kernelbuild/common/KernelSU/kernel/kbuild-config/manager.mk
           grep -Fx 'KSU_EXPECTED_HASH := e08f8dff5a553581c968e500117dde95481109f64b707c8675ea7a635eb0ec15' kernelbuild/common/KernelSU/kernel/kbuild-config/manager.mk
           test -s AK3-Kernel.zip
-          test ! -e boot.img && test ! -e boot.img.tar
-          unzip -l AK3-Kernel.zip | grep -Fx '     1  2026-12-27 00:00   Manager.apk' || unzip -l AK3-Kernel.zip | grep -E '[[:space:]]Manager.apk
-
-      - uses: actions/upload-artifact@v6
-        with:
-          name: SM-S921B-EZIF-SukiSU-Nova
-          if-no-files-found: error
-          path: |
-            AK3-Kernel.zip
-            SHA256SUMS.txt
-
-          unzip -l AK3-Kernel.zip | grep -E 'anykernel.sh|Image'
+          test ! -e boot.img
+          test ! -e boot.img.tar
+          unzip -l AK3-Kernel.zip | grep -E '[[:space:]]Manager.apk$'
+          unzip -l AK3-Kernel.zip | grep -E '[[:space:]]anykernel.sh$'
+          unzip -l AK3-Kernel.zip | grep -E '[[:space:]]Image$'
           sha256sum AK3-Kernel.zip > SHA256SUMS.txt
 
       - uses: actions/upload-artifact@v6
@@ -445,7 +439,5 @@ jobs:
           name: SM-S921B-EZIF-SukiSU-Nova
           if-no-files-found: error
           path: |
-            boot.img
-            boot.img.tar
             AK3-Kernel.zip
             SHA256SUMS.txt
