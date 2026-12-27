@@ -324,7 +324,7 @@ jobs:
           old_label = "kernel.string=KernelSU/SukiSU Kernel by dx4m @ xda-developers"
           assert source.count(old_label) == 1, "Unexpected AnyKernel kernel label"
           source = source.replace(old_label, "kernel.string=KernelSU/SukiSU Kernel by x1colegal")
-          marker = "split_boot;\\nflash_boot;"
+          marker = "split_boot;\nflash_boot;"
           assert source.count(marker) == 1, "Unexpected AnyKernel flash entry point"
           install = r"""
           # Stage the signed SukiSU Manager for installation after Android finishes booting.
