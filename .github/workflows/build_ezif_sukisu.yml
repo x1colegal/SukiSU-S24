@@ -1,5 +1,5 @@
 name: Build SukiSU Nova for EZIF
-# Build with persistent Samsung kernel source cache and 8 GiB ccache.
+# Rebuild: fix literal-tab escaping in Samsung source cache checkout.
 
 on:
   workflow_dispatch:
