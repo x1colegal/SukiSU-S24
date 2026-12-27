@@ -544,13 +544,13 @@ jobs:
               assert "Commands::Manager" not in data and "Route.DynamicManagers" not in data
           kernel_ext = Path("../kernelbuild/common/KernelSU/kernel/extension/extension.c")
           text = kernel_ext.read_text()
-          text, count = re.subn(r'(?m)^#include "dynamic_manager\\.h"\\n', "", text)
+          text, count = re.subn(r'(?m)^#include "dynamic_manager\.h"\n', "", text)
           assert count == 1, f"dynamic_manager include: {count}"
-          text, count = re.subn(r'(?m)^    \\[KSU_EXTENSION_DYNAMIC_MANAGER\\] = "dynamic_manager",\\n', "", text)
+          text, count = re.subn(r'(?m)^    \[KSU_EXTENSION_DYNAMIC_MANAGER\] = "dynamic_manager",\n', "", text)
           assert count == 1, f"dynamic_manager extension name: {count}"
-          text, count = re.subn(r"(?ms)^    static const struct ksu_extension_handler dynamic_manager_handler = \\{.*?^    \\};\\n", "", text)
+          text, count = re.subn(r"(?ms)^    static const struct ksu_extension_handler dynamic_manager_handler = \{.*?^    \};\n", "", text)
           assert count == 1, f"dynamic_manager handler: {count}"
-          text, count = re.subn(r'(?m)^    if \\(ksu_register_extension_handler\\(&dynamic_manager_handler\\)\\)\\n        pr_err\\("extension: failed to register dynamic_manager\\\\n"\\);\\n', "", text)
+          text, count = re.subn(r'(?m)^    if \(ksu_register_extension_handler\(&dynamic_manager_handler\)\)\n        pr_err\("extension: failed to register dynamic_manager\\n"\);\n', "", text)
           assert count == 1, f"dynamic_manager registration: {count}"
           kernel_ext.write_text(text)
 
