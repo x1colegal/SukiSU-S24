@@ -290,39 +290,39 @@ jobs:
 
           cli = Path("manager-src/userspace/ksud/src/cli.rs")
           src = cli.read_text()
-          src, n = re.subn(r"(?ms)^    /// Manage dynamic userspace managers\\n    Manager \\{\\n        \\#[command\\(subcommand\\)\\]\\n        command: Manager,\\n    \\},\\n", "", src)
+          src, n = re.subn(r"(?ms)^    /// Manage dynamic userspace managers\n    Manager \{\n        \#[command\(subcommand\)\]\n        command: Manager,\n    \},\n", "", src)
           assert n == 1, f"ksud Commands::Manager removal count: {n}"
-          src, n = re.subn(r"(?ms)^\\#\\[derive\\(clap::Subcommand, Debug\\)\\]\\nenum Manager \\{.*?^\\}\\n\\n", "", src)
+          src, n = re.subn(r"(?ms)^\#\[derive\(clap::Subcommand, Debug\)\]\nenum Manager \{.*?^\}\n\n", "", src)
           assert n == 1, f"ksud Manager enum removal count: {n}"
-          src, n = re.subn(r"(?ms)^        Commands::Manager \\{ command \\} => match command \\{.*?^        \\},\\n(?=        Commands::Feature)", "", src)
+          src, n = re.subn(r"(?ms)^        Commands::Manager \{ command \} => match command \{.*?^        \},\n(?=        Commands::Feature)", "", src)
           assert n == 1, f"ksud Manager dispatch removal count: {n}"
           cli.write_text(src)
           main = Path("manager-src/userspace/ksud/src/main.rs")
           src = main.read_text()
-          src, n = re.subn(r"(?m)^#\\[cfg\\(target_os = \"android\"\\)\\]\\nmod dynamic_manager;\\n", "", src)
+          src, n = re.subn(r"(?m)^#\[cfg\(target_os = \"android\"\)\]\nmod dynamic_manager;\n", "", src)
           assert n == 1, f"ksud dynamic_manager module removal count: {n}"
           main.write_text(src)
 
           ext = Path("manager-src/manager/app/src/main/java/com/sukisu/nova/ui/screen/extensions/ExtensionCatalog.kt")
           src = ext.read_text()
-          src, n = re.subn(r"(?ms)^        ExtensionDescriptor\\(\\n            wireName = \"dynamic_manager\",.*?^        \\),\\n", "", src)
+          src, n = re.subn(r"(?ms)^        ExtensionDescriptor\(\n            wireName = \"dynamic_manager\",.*?^        \),\n", "", src)
           assert n == 1, f"extension catalog removal count: {n}"
           ext.write_text(src)
           routes = Path("manager-src/manager/app/src/main/java/com/sukisu/nova/ui/navigation3/Routes.kt")
           src = routes.read_text()
-          src, n = re.subn(r"(?ms)^    @Parcelize\\n    @Serializable\\n    data object DynamicManagers : Route\\n\\n", "", src)
+          src, n = re.subn(r"(?ms)^    @Parcelize\n    @Serializable\n    data object DynamicManagers : Route\n\n", "", src)
           assert n == 1, f"DynamicManagers route removal count: {n}"
           routes.write_text(src)
           activity = Path("manager-src/manager/app/src/main/java/com/sukisu/nova/ui/MainActivity.kt")
           src = activity.read_text()
-          src, n = re.subn(r"(?m)^import com\\.sukisu\\.nova\\.ui\\.screen\\.dynamicmanagers\\.DynamicManagersScreen\\n", "", src)
+          src, n = re.subn(r"(?m)^import com\.sukisu\.nova\.ui\.screen\.dynamicmanagers\.DynamicManagersScreen\n", "", src)
           assert n == 1, f"DynamicManagers import removal count: {n}"
-          src, n = re.subn(r"(?m)^\\s*entry<Route\\.DynamicManagers>\\(swipeDismiss = swipeDismiss\\) \\{ DynamicManagersScreen\\(\\) \\}\\n", "", src)
+          src, n = re.subn(r"(?m)^\s*entry<Route\.DynamicManagers>\(swipeDismiss = swipeDismiss\) \{ DynamicManagersScreen\(\) \}\n", "", src)
           assert n == 1, f"DynamicManagers navigation entry removal count: {n}"
           activity.write_text(src)
           ai = Path("manager-src/manager/app/src/main/java/com/sukisu/nova/ai/host/AiFeatureCatalog.kt")
           src = ai.read_text()
-          src, n = re.subn(r"(?ms)^            entry\\(\\n                id = \"dynamic_managers\",.*?^            \\),\\n", "", src)
+          src, n = re.subn(r"(?ms)^            entry\(\n                id = \"dynamic_managers\",.*?^            \),\n", "", src)
           assert n == 1, f"AI dynamic manager feature removal count: {n}"
           ai.write_text(src)
 
