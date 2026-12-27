@@ -258,110 +258,6 @@ jobs:
           p.write_text(s.replace(old, ''))
           PY
 
-      - name: Accept any APK v2 Manager signer and remove dynamic-manager controls
-        shell: bash
-        run: |
-          set -euo pipefail
-          python3 - <<'PY'
-          from pathlib import Path
-          import re
-
-          kernel = Path("kernelbuild/common/KernelSU/kernel")
-          sign = kernel / "manager/apk_sign.c"
-          src = sign.read_text()
-          old = "if (certificate_size != expected_size)"
-          assert src.count(old) == 1, "certificate-size comparison not found exactly once"
-          src = src.replace(old, "if (expected_size && certificate_size != expected_size)", 1)
-
-          hash_pattern = re.compile(
-              r"(?s)if\\s*\\(ksu_sha256\\(cert,\\s*certificate_size,\\s*digest\\)\\)\\s*\\{.*?valid\\s*=\\s*strcmp\\(expected_sha256,\\s*hash_str\\)\\s*==\\s*0;"
-          )
-          replacement = """if (!expected_size || !expected_sha256) {
-                  /* Android Package Manager verifies APK signatures cryptographically.
-                   * KernelSU only checks for a structurally valid APK v2 signing block. */
-                  valid = true;
-                  goto out;
-              }
-
-              if (ksu_sha256(cert, certificate_size, digest)) {
-                  pr_info("sha256 error\\n");
-                  goto out;
-              }
-
-              hash_str[SHA256_DIGEST_SIZE * 2] = '\\0';
-              bin2hex(hash_str, digest, SHA256_DIGEST_SIZE);
-              pr_info("sha256: %s, expected: %s\\n", hash_str, expected_sha256);
-              valid = strcmp(expected_sha256, hash_str) == 0;"""
-          src, count = hash_pattern.subn(lambda _: replacement, src, count=1)
-          assert count == 1, "APK certificate hash block not found"
-
-          old = "return check_v2_signature(path, EXPECTED_SIZE, EXPECTED_HASH);"
-          assert src.count(old) == 1
-          src = src.replace(old, "return check_v2_signature(path, 0, NULL);", 1)
-          sign.write_text(src)
-
-          # Any installed app with an explicitly granted KernelSU root profile
-          # may use manager-only APIs. No certificate hash/size registration.
-          dynamic = kernel / "extension/dynamic_manager.c"
-          src = dynamic.read_text()
-          include = '#include "policy/allowlist.h"'
-          if include not in src:
-              src = src.replace('#include "ksu.h"', '#include "ksu.h"\\n' + include, 1)
-          old = """bool ksu_manager_uid_authorized(uid_t uid)
-          {
-              uid_t appid = uid % KSU_PER_USER_RANGE;
-
-              if (likely(ksu_is_manager_appid_valid()) && ksu_get_manager_appid() == appid)
-                  return true;
-              return ksu_manager_enabled() && ksu_dynamic_manager_uid_registered(uid);
-          }"""
-          new = """bool ksu_manager_uid_authorized(uid_t uid)
-          {
-              struct app_profile *profile;
-              bool root_granted = false;
-              uid_t appid = uid % KSU_PER_USER_RANGE;
-
-              if (likely(ksu_is_manager_appid_valid()) && ksu_get_manager_appid() == appid)
-                  return true;
-
-              rcu_read_lock();
-              profile = ksu_get_app_profile(appid);
-              if (profile)
-                  root_granted = profile->allow_su;
-              rcu_read_unlock();
-
-              if (profile)
-                  ksu_put_app_profile(profile);
-
-              return root_granted;
-          }"""
-          assert src.count(old) == 1, "manager UID authorization function changed"
-          src = src.replace(old, new, 1)
-          dynamic.write_text(src)
-
-          cli = Path("manager-src/userspace/ksud/src/cli.rs")
-          src = cli.read_text()
-          src, n = re.subn(r"(?ms)^    /// Authorize a manager using its package, certificate size and SHA-256\n    Add \{.*?^    \},\n", "", src)
-          assert n == 1, f"ksud Manager::Add variant removal count: {n}"
-          src, n = re.subn(r"(?ms)^            Manager::Add \{.*?^            \} => crate::dynamic_manager::manager_add\(&package, cert_size, &hash\),\n", "", src)
-          assert n == 1, f"ksud Manager::Add dispatch removal count: {n}"
-          cli.write_text(src)
-
-          dynamic = Path("manager-src/userspace/ksud/src/dynamic_manager.rs")
-          src = dynamic.read_text()
-          src, n = re.subn(r"(?ms)^pub fn manager_add\(.*?^\}\n\n", "", src)
-          assert n == 1, f"ksud manager_add implementation removal count: {n}"
-          src, n = re.subn(r"(?ms)^fn lookup_package_uid\(.*?^\}\n\n", "", src)
-          assert n == 1, f"unused package UID lookup removal count: {n}"
-          src, n = re.subn(r"(?ms)^fn copy_manager_string.*?^\}\n\n", "", src)
-          # copy_manager_string is still needed by manager_remove; keep it.
-          if n:
-              raise SystemExit("unexpected removal of shared manager string helper")
-          dynamic.write_text(src)
-
-          print("Any APK v2 signer accepted; only ksud manager add (package + certificate SHA-256) removed.")
-          PY
-          
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -414,161 +310,6 @@ jobs:
           cargo --version
           clang --version
 
-      - name: Remove alternate-manager add UI
-        working-directory: manager-src
-        shell: bash
-        run: |
-          set -euo pipefail
-          python3 - <<'PY'
-          from pathlib import Path
-
-          base = Path("manager/app/src/main/java/com/sukisu/nova/ui/screen/dynamicmanagers")
-          def remove_block(source, marker):
-              start = source.index(marker)
-              brace = source.index("{", start)
-              depth = 0
-              in_string = False
-              escaped = False
-              for pos in range(brace, len(source)):
-                  ch = source[pos]
-                  if in_string:
-                      if escaped: escaped = False
-                      elif ch == "\\": escaped = True
-                      elif ch == '"': in_string = False
-                      continue
-                  if ch == '"':
-                      in_string = True
-                  elif ch == "{":
-                      depth += 1
-                  elif ch == "}":
-                      depth -= 1
-                      if depth == 0:
-                          end = pos + 1
-                          while end < len(source) and source[end] in " \t":
-                              end += 1
-                          if end < len(source) and source[end] == ",":
-                              end += 1
-                          if end < len(source) and source[end] == "\n":
-                              end += 1
-                          return source[:start] + source[end:]
-              raise RuntimeError("Unclosed block: " + marker)
-
-          for name in ("DynamicManagersMaterial.kt", "DynamicManagersMiuix.kt"):
-              path = base / name
-              text = path.read_text()
-              text = remove_block(text, "        floatingActionButton =")
-              text = remove_block(text, "    if (showAddSearch)")
-              path.write_text(text)
-
-          screen = base / "DynamicManagersScreen.kt"
-          text = screen.read_text()
-          text = text.replace("onLoadApps = { scope.launch { loadApps() } },", "onLoadApps = {},")
-          text = text.replace("onAdd = ::addApp,", "onAdd = {},")
-          screen.write_text(text)
-          print("Dynamic manager list/removal retained; UI add flow removed.")
-          PY
-
-      - name: Remove dynamic-manager CLI and UI
-        working-directory: manager-src
-        shell: bash
-        run: |
-          set -euo pipefail
-          python3 - <<'PY'
-          from pathlib import Path
-          import re
-
-          cli = Path("userspace/ksud/src/cli.rs")
-          text = cli.read_text()
-          patterns = [
-              (r"(?ms)^    /// Manage dynamic userspace managers\\n    Manager \\{.*?^    \\},\\n", "Commands::Manager variant"),
-              (r"(?ms)^#\\[derive\\(clap::Subcommand, Debug\\)\\]\\nenum Manager \\{.*?^\\}\\n\\n", "Manager subcommand enum"),
-              (r"(?ms)^        Commands::Manager \\{ command \\} => match command \\{.*?^        \\},\\n(?=        Commands::Feature)", "Commands::Manager dispatch"),
-          ]
-          for pattern, label in patterns:
-              text, count = re.subn(pattern, "", text)
-              assert count == 1, f"{label}: expected one removal, got {count}"
-          cli.write_text(text)
-
-          main = Path("userspace/ksud/src/main.rs")
-          text = main.read_text()
-          text, count = re.subn(r"(?m)^#\[cfg\(target_os = \"android\"\)\]\nmod dynamic_manager;\n", "", text)
-          assert count == 1, f"dynamic_manager module declaration: {count}"
-          main.write_text(text)
-          Path("userspace/ksud/src/dynamic_manager.rs").unlink()
-
-          # Remove the now-unused Dynamic managers extension page from the APK.
-          app = Path("manager/app/src/main/java/com/sukisu/nova")
-          routes = app / "ui/navigation3/Routes.kt"
-          text = routes.read_text()
-          text, count = re.subn(r"(?ms)^    @Parcelize\n    @Serializable\n    data object DynamicManagers : Route\n\n", "", text)
-          assert count == 1, f"DynamicManagers route: {count}"
-          routes.write_text(text)
-
-          activity = app / "ui/MainActivity.kt"
-          text = activity.read_text()
-          text, count = re.subn(r"(?m)^import com\.sukisu\.nova\.ui\.screen\.dynamicmanagers\.DynamicManagersScreen\n", "", text)
-          assert count == 1, f"DynamicManagers import: {count}"
-          text, count = re.subn(r"(?m)^\s*entry<Route\.DynamicManagers>\(swipeDismiss = swipeDismiss\) \{ DynamicManagersScreen\(\) \}\n", "", text)
-          assert count == 1, f"DynamicManagers navigation entry: {count}"
-          activity.write_text(text)
-
-          catalog = app / "ui/screen/extensions/ExtensionCatalog.kt"
-          text = catalog.read_text()
-          text, count = re.subn(r"(?ms)^        ExtensionDescriptor\(\n            wireName = \"dynamic_manager\",.*?^        \),\n", "", text)
-          assert count == 1, f"dynamic_manager extension descriptor: {count}"
-          catalog.write_text(text)
-
-          ai = app / "ai/host/AiFeatureCatalog.kt"
-          text = ai.read_text()
-          text, count = re.subn(r"(?ms)^            entry\(\n                id = \"dynamic_managers\",.*?^            \),\n", "", text)
-          assert count == 1, f"dynamic_managers AI feature: {count}"
-          ai.write_text(text)
-
-          ai_ext = app / "ai/host/AiExtensionsController.kt"
-          text = ai_ext.read_text()
-          for line in (
-              "import com.sukisu.nova.ui.util.addDynamicManager\n",
-              "import com.sukisu.nova.ui.util.getDynamicManagerSignature\n",
-              "import com.sukisu.nova.ui.util.getDynamicManagers\n",
-              "import com.sukisu.nova.ui.util.removeDynamicManager\n",
-              "import com.sukisu.nova.ui.util.setDynamicManagersEnabled\n",
-          ):
-              text = text.replace(line, "")
-          text, count = re.subn(r"(?m)^\s*val dynamicManagers = runCatching \{ getDynamicManagers\(\) \}\.getOrNull\(\)\n", "", text)
-          assert count == 1, f"AI dynamicManagers snapshot: {count}"
-          text, count = re.subn(r"(?ms)^            put\("dynamic_managers", buildJsonObject \{.*?^            \}\)\n", "", text)
-          assert count == 1, f"AI dynamic_managers output: {count}"
-          ai_ext.write_text(text)
-
-          ksu_cli = app / "ui/util/KsuCli.kt"
-          text = ksu_cli.read_text()
-          start = text.index("data class DynamicManagerEntry")
-          end = text.index("data class ZygiskProcess", start)
-          text = text[:start] + text[end:]
-          ksu_cli.write_text(text)
-
-          import shutil
-          shutil.rmtree(app / "ui/screen/dynamicmanagers")
-
-          # Ensure the app and CLI no longer expose the removed command/page.
-          for path in [cli, main, routes, activity, catalog, ai, ai_ext, ksu_cli]:
-              data = path.read_text()
-              assert "Commands::Manager" not in data and "Route.DynamicManagers" not in data
-          kernel_ext = Path("../kernelbuild/common/KernelSU/kernel/extension/extension.c")
-          text = kernel_ext.read_text()
-          text, count = re.subn(r'(?m)^#include "dynamic_manager\.h"\n', "", text)
-          assert count == 1, f"dynamic_manager include: {count}"
-          text, count = re.subn(r'(?m)^    \[KSU_EXTENSION_DYNAMIC_MANAGER\] = "dynamic_manager",\n', "", text)
-          assert count == 1, f"dynamic_manager extension name: {count}"
-          text, count = re.subn(r"(?ms)^    static const struct ksu_extension_handler dynamic_manager_handler = \{.*?^    \};\n", "", text)
-          assert count == 1, f"dynamic_manager handler: {count}"
-          text, count = re.subn(r'(?m)^    if \(ksu_register_extension_handler\(&dynamic_manager_handler\)\)\n        pr_err\("extension: failed to register dynamic_manager\\n"\);\n', "", text)
-          assert count == 1, f"dynamic_manager registration: {count}"
-          kernel_ext.write_text(text)
-
-          print("Removed ksud manager command and its now-unused Manager UI/AI page.")
-          PY
-
       - name: Build arm64 ksud and Manager APK
         working-directory: manager-src
         shell: bash
@@ -580,29 +321,37 @@ jobs:
           cp "target/aarch64-linux-android/release/ksud" manager/app/src/main/jniLibs/arm64-v8a/libksud.so
           chmod +x manager/gradlew
           cd manager
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("app/build.gradle.kts")
+          s = p.read_text()
+          s = s.replace("    alias(libs.plugins.lsplugin.apksign)\n", "", 1)
+          start = s.index("apksign {")
+          end = s.index("\n}", start) + 2
+          s = s[:start] + s[end:]
+          marker = "    buildTypes {"
+          assert s.count(marker) == 1
+          s = s.replace(marker, """    signingConfigs {
+                  getByName("debug") {
+                      enableV1Signing = false
+                      enableV2Signing = true
+                      enableV3Signing = false
+                      enableV4Signing = false
+                  }
+              }
+
+              buildTypes {""", 1)
+          p.write_text(s)
+          PY
           ./gradlew --no-daemon assembleDebug
           mkdir -p ../manager-dist
-          cp app/build/outputs/apk/debug/*.apk ../manager-dist/Manager-arm64-uapi7-unsigned.apk
+          cp app/build/outputs/apk/debug/*.apk ../manager-dist/Manager-arm64-uapi7-v2.apk
 
-      - name: Sign Manager APK with Android debug certificate (v2 only)
+      - name: Verify Gradle-signed Manager APK
         working-directory: manager-src
         shell: bash
         run: |
           set -euo pipefail
-          DEBUG_KEYSTORE="$HOME/.android/debug.keystore"
-          test -s "$DEBUG_KEYSTORE"
-          mkdir -p manager-dist
-          "$ANDROID_HOME/build-tools/37.0.0/apksigner" sign \
-            --ks "$DEBUG_KEYSTORE" \
-            --ks-type JKS \
-            --ks-key-alias androiddebugkey \
-            --ks-pass pass:android \
-            --key-pass pass:android \
-            --v1-signing-enabled false \
-            --v2-signing-enabled true \
-            --v3-signing-enabled false \
-            --out manager-dist/Manager-arm64-uapi7-v2.apk \
-            manager-dist/Manager-arm64-uapi7-unsigned.apk
           "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --verbose --print-certs manager-dist/Manager-arm64-uapi7-v2.apk | tee manager-dist/certificate.txt
           grep -Fx 'Verified using v1 scheme (JAR signing): false' manager-dist/certificate.txt
           grep -Fx 'Verified using v2 scheme (APK Signature Scheme v2): true' manager-dist/certificate.txt
