@@ -6,6 +6,9 @@ on:
   push:
     paths:
       - '.github/workflows/build_ezif_sukisu.yml'
+      - '.github/actions/build_kernel/**'
+      - 'setup_buildchain.sh'
+      - 'build_kernel.sh'
 
 permissions:
   contents: read
