@@ -9,7 +9,7 @@ Independent fork of [dx4m/kernel-buildscript-e1s](https://github.com/dx4m/kernel
 
 - Original kernel build scripts inherited from dx4m.
 - A dedicated EZIF kernel workflow with SukiSU Nova built in.
-- A separate ARM64 Manager and ksud workflow targeting UAPI 7.
+- An ARM64 Manager and ksud build targeting UAPI 7, integrated into the dedicated EZIF kernel workflow.
 - Build-time patches, source references, diagnostics and licensing information.
 
 The complete Samsung kernel and SukiSU Nova sources are fetched during builds, rather than duplicated in this repository.
@@ -18,7 +18,7 @@ The complete Samsung kernel and SukiSU Nova sources are fetched during builds, r
 
 | Workflow | Purpose | Trigger |
 | --- | --- | --- |
-| [Build SukiSU Nova for EZIF](https://github.com/x1colegal/kernel-buildscript-e1s/actions/workflows/build_ezif_sukisu.yml) | SM-S921B EZIF kernel | Manual |
+| [Build SukiSU Nova for EZIF](https://github.com/x1colegal/kernel-buildscript-e1s/actions/workflows/build_ezif_sukisu.yml) | SM-S921B EZIF kernel + ARM64 Manager | Manual or changes to the workflow |
 | [Build SukiSU Nova Manager (UAPI 7)](https://github.com/x1colegal/kernel-buildscript-e1s/actions/workflows/build_sukisu_manager.yml) | ARM64 userspace and debug APK | Manual or changes to its workflow |
 
 Open Actions, select the workflow, choose Run workflow and download artifacts from the individual run page. These dedicated workflows upload Actions artifacts, not automatic GitHub Releases.
@@ -37,7 +37,7 @@ Artifacts:
 
 | Name | Contents |
 | --- | --- |
-| SM-S921B-EZIF-SukiSU-Nova | boot.img, boot.img.tar, AK3-Kernel.zip, SHA256SUMS.txt |
+| SM-S921B-EZIF-SukiSU-Nova | boot.img, boot.img.tar, AK3-Kernel.zip, SHA256SUMS.txt |\n| SukiSU-Manager-arm64-v2 | Manager APK, certificate report and checksums |
 | EZIF-diagnostics | Kernel configuration, Module.symvers, module list, SukiSU revision and patched kernel-side sources, cache statistics |
 
 A previous build ([run #7](https://github.com/x1colegal/kernel-buildscript-e1s/actions/runs/51502789176)) booted on the maintainer's SM-S921B and restored Wi-Fi and Manager recognition. This is not a guarantee for other builds or devices. Module startup and installation subsequently exposed a userspace UAPI mismatch.
@@ -50,22 +50,31 @@ The kernel reported UAPI 7 while the installed official userspace reported UAPI 
 UAPI version mismatch: kernel=7, ksud=6. Please update KernelSU!
 ```
 
-The independent Manager workflow targets this mismatch without rebuilding the kernel.
+The dedicated EZIF kernel workflow now builds the matching Manager and ksud in the same run as the kernel.
 
 - Upstream: [SukiSU-Nova/SukiSU-Nova](https://github.com/SukiSU-Nova/SukiSU-Nova).
 - Exact source revision: [4d2be92086794b33afad813e7e032dab99a97623](https://github.com/SukiSU-Nova/SukiSU-Nova/tree/4d2be92086794b33afad813e7e032dab99a97623).
 - [Manager source](https://github.com/SukiSU-Nova/SukiSU-Nova/tree/4d2be92086794b33afad813e7e032dab99a97623/manager) and [ksud source](https://github.com/SukiSU-Nova/SukiSU-Nova/tree/4d2be92086794b33afad813e7e032dab99a97623/userspace/ksud).
 - The workflow checks UAPI 7 in the upstream header, restricts the Manager to ARM64, builds ksud with Rust and embeds it as libksud.so.
 - Java 21, Android SDK 37.2, NDK 30.0.16248370 and Gradle are used by the current recipe. SDK availability and successful compilation are not guaranteed.
-- The APK is a debug build signed with a debug certificate, not the official SukiSU signing key. Android may reject an in-place update of the official APK, and the kernel may reject the new Manager certificate. UAPI compatibility alone does not establish Manager authorization or full functionality.
+- The APK is built from the pinned upstream Manager source, then signed with the maintainer's persistent private certificate using APK Signature Scheme v2 only (v1 and v3 disabled). The workflow verifies the exact SHA-256 certificate fingerprint before packaging it. The private keystore and password are GitHub Actions secrets and are never included in artifacts.
 
 | Artifact | Intended contents |
 | --- | --- |
 | ksud-arm64-uapi7 | ARM64 ksud, license and source archive |
-| Manager-arm64-uapi7-debug | Debug APK, certificate report, source revision, checksums, license and source archive |
+| Manager-arm64-uapi7-v2 | APK signed with the persistent v2 certificate, certificate report and SHA-256 checksums |
 | SukiSU-Nova-Source | Source archive and SHA-256 checksum |
 
 The source archive is prepared before toolchain installation and contains tracked upstream files, submodule files, the local Gradle modification, build workflow, revision metadata and upstream license notices. Artifact creation and device compatibility must be checked for each run; a successful source upload does not establish a successful binary build.
+
+
+### Automatic Manager installation
+
+The dedicated EZIF workflow builds the ARM64 Manager and ksud alongside the kernel and signs the APK with the persistent v2 certificate. It embeds the APK in the AnyKernel3 package as `Manager.apk`.
+
+When the AnyKernel3 ZIP is flashed, its installer stages the APK and a small KernelSU module under `/data/adb/modules/sukisu-manager-installer`. The module's service waits until Android reports `sys.boot_completed=1`, then installs or updates `com.sukisu.nova` through Android Package Manager. A SHA-256 marker prevents reinstalling the same APK on every boot; a later kernel ZIP update replaces the staged APK and triggers an update on the next boot. The installation log is `/data/adb/ksu/manager-install.log`.
+
+**Important limitation:** this automatic installation currently applies to `AK3-Kernel.zip`. Flashing the raw `boot.img` or `boot.img.tar` does not execute AnyKernel scripts and cannot install an Android APK. Supporting a direct image flash requires patching the device's matching `init_boot.img` ramdisk (or another boot-executed component). The workflow does not fabricate or replace the Samsung init_boot image. Until that separate integration is implemented and tested, use the AnyKernel3 ZIP when automatic Manager installation is wanted.
 
 ## Local kernel builds (generic upstream scripts)
 
