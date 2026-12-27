@@ -366,6 +366,60 @@ jobs:
           cargo --version
           clang --version
 
+      - name: Remove alternate-manager add UI
+        working-directory: manager-src
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+
+          base = Path("manager/app/src/main/java/com/sukisu/nova/ui/screen/dynamicmanagers")
+          def remove_block(source, marker):
+              start = source.index(marker)
+              brace = source.index("{", start)
+              depth = 0
+              in_string = False
+              escaped = False
+              for pos in range(brace, len(source)):
+                  ch = source[pos]
+                  if in_string:
+                      if escaped: escaped = False
+                      elif ch == "\\\\": escaped = True
+                      elif ch == '"': in_string = False
+                      continue
+                  if ch == '"':
+                      in_string = True
+                  elif ch == "{":
+                      depth += 1
+                  elif ch == "}":
+                      depth -= 1
+                      if depth == 0:
+                          end = pos + 1
+                          while end < len(source) and source[end] in " \\t":
+                              end += 1
+                          if end < len(source) and source[end] == ",":
+                              end += 1
+                          if end < len(source) and source[end] == "\\n":
+                              end += 1
+                          return source[:start] + source[end:]
+              raise RuntimeError("Unclosed block: " + marker)
+
+          for name in ("DynamicManagersMaterial.kt", "DynamicManagersMiuix.kt"):
+              path = base / name
+              text = path.read_text()
+              text = remove_block(text, "        floatingActionButton =")
+              text = remove_block(text, "    if (showAddSearch)")
+              path.write_text(text)
+
+          screen = base / "DynamicManagersScreen.kt"
+          text = screen.read_text()
+          text = text.replace("onLoadApps = { scope.launch { loadApps() } },", "onLoadApps = {},")
+          text = text.replace("onAdd = ::addApp,", "onAdd = {},")
+          screen.write_text(text)
+          print("Dynamic manager list/removal retained; UI add flow removed.")
+          PY
+
       - name: Build arm64 ksud and Manager APK
         working-directory: manager-src
         shell: bash
@@ -381,31 +435,15 @@ jobs:
           mkdir -p ../manager-dist
           cp app/build/outputs/apk/debug/*.apk ../manager-dist/Manager-arm64-uapi7-unsigned.apk
 
-      - name: Sign Manager APK with persistent v2 certificate
+      - name: Package Manager APK without project-specific signing
         working-directory: manager-src
-        env:
-          MANAGER_KEYSTORE_BASE64: ${{ secrets.MANAGER_KEYSTORE_BASE64 }}
-          MANAGER_KEYSTORE_PASSWORD: ${{ secrets.MANAGER_KEYSTORE_PASSWORD }}
         shell: bash
         run: |
           set -euo pipefail
-          umask 077
-          test -n "$MANAGER_KEYSTORE_BASE64"
-          test -n "$MANAGER_KEYSTORE_PASSWORD"
-          keystore=$(mktemp "$RUNNER_TEMP/manager.XXXXXX")
-          trap 'rm -f "$keystore"' EXIT
-          printf '%s' "$MANAGER_KEYSTORE_BASE64" | base64 -d > "$keystore"
-          unset MANAGER_KEYSTORE_BASE64
           mkdir -p manager-dist
-          "$ANDROID_HOME/build-tools/37.0.0/apksigner" sign \\
-            --ks "$keystore" --ks-type PKCS12 --ks-key-alias sukisu-manager \\
-            --ks-pass env:MANAGER_KEYSTORE_PASSWORD --key-pass env:MANAGER_KEYSTORE_PASSWORD \\
-            --v1-signing-enabled false --v2-signing-enabled true --v3-signing-enabled false \\
-            --out manager-dist/Manager-arm64-uapi7-v2.apk manager-dist/Manager-arm64-uapi7-unsigned.apk
+          cp manager-dist/Manager-arm64-uapi7-unsigned.apk manager-dist/Manager-arm64-uapi7-v2.apk
           "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --verbose --print-certs manager-dist/Manager-arm64-uapi7-v2.apk | tee manager-dist/certificate.txt
           grep -Fx 'Verified using v2 scheme (APK Signature Scheme v2): true' manager-dist/certificate.txt
-          grep -Fx 'Verified using v3 scheme (APK Signature Scheme v3): false' manager-dist/certificate.txt
-          grep -Fx 'Signer #1 certificate SHA-256 digest: e08f8dff5a553581c968e500117dde95481109f64b707c8675ea7a635eb0ec15' manager-dist/certificate.txt
           (cd manager-dist && sha256sum Manager-arm64-uapi7-v2.apk > SHA256SUMS.txt)
 
       - name: Bundle Manager APK with kernel artifacts
