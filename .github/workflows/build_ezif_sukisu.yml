@@ -193,9 +193,8 @@ jobs:
           # Reuse cached Samsung/SukiSU source without --cleanKernel; AK3 is cached separately.
           marker = 'fi\n\n# Always update state files so build_kernel.sh picks up the current configuration'
           if script.count(marker) != 1:
+              raise SystemExit('Unexpected setup state-file boundary')
           script = script.replace(marker, 'fi\n\n[ -d "$KERNELBUILD/AK3" ] || getAnyKernel\n\n# Always update state files so build_kernel.sh picks up the current configuration')
-          script = script.replace(marker, 'fi\\n\\n[ -d "$KERNELBUILD/AK3" ] || getAnyKernel\\n\\n# Always update state files so build_kernel.sh picks up the current configuration')
-          path.write_text(script)
           path = Path('build_kernel.sh')
           script = path.read_text()
           original = 'ARGS="CC=clang LD=ld.lld ARCH=arm64 LLVM=1 LLVM_IAS=1"'
@@ -709,7 +708,7 @@ jobs:
           cp out/.config diagnostics/kernel.config || true
           cp out/Module.symvers diagnostics/Module.symvers || true
           cp -r kernelbuild/common/KernelSU/kernel diagnostics/sukisu-kernel || true
-          find out -name '*.ko' -print > diagnostics/modules.txt
+          find out -name '*.ko' -print > diagnostics/modules.txt || true
           ccache --show-stats > diagnostics/ccache.txt
       - uses: actions/upload-artifact@v6
         if: always()
