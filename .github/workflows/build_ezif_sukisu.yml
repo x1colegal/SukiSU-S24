@@ -584,15 +584,29 @@ jobs:
           mkdir -p ../manager-dist
           cp app/build/outputs/apk/debug/*.apk ../manager-dist/Manager-arm64-uapi7-unsigned.apk
 
-      - name: Package Manager APK without project-specific signing
+      - name: Sign Manager APK with Android debug certificate (v2 only)
         working-directory: manager-src
         shell: bash
         run: |
           set -euo pipefail
+          DEBUG_KEYSTORE="$HOME/.android/debug.keystore"
+          test -s "$DEBUG_KEYSTORE"
           mkdir -p manager-dist
-          cp manager-dist/Manager-arm64-uapi7-unsigned.apk manager-dist/Manager-arm64-uapi7-v2.apk
+          "$ANDROID_HOME/build-tools/37.0.0/apksigner" sign \
+            --ks "$DEBUG_KEYSTORE" \
+            --ks-type JKS \
+            --ks-key-alias androiddebugkey \
+            --ks-pass pass:android \
+            --key-pass pass:android \
+            --v1-signing-enabled false \
+            --v2-signing-enabled true \
+            --v3-signing-enabled false \
+            --out manager-dist/Manager-arm64-uapi7-v2.apk \
+            manager-dist/Manager-arm64-uapi7-unsigned.apk
           "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --verbose --print-certs manager-dist/Manager-arm64-uapi7-v2.apk | tee manager-dist/certificate.txt
+          grep -Fx 'Verified using v1 scheme (JAR signing): false' manager-dist/certificate.txt
           grep -Fx 'Verified using v2 scheme (APK Signature Scheme v2): true' manager-dist/certificate.txt
+          grep -Fx 'Verified using v3 scheme (APK Signature Scheme v3): false' manager-dist/certificate.txt
           (cd manager-dist && sha256sum Manager-arm64-uapi7-v2.apk > SHA256SUMS.txt)
 
       - name: Bundle Manager APK with kernel artifacts
