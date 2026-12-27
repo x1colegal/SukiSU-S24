@@ -34,6 +34,12 @@ jobs:
           restore-keys: |
             ezif-ccache-v1-${{ runner.os }}-${{ runner.arch }}-
 
+      - name: Restore Samsung kernel source cache
+        uses: actions/cache@v4
+        with:
+          path: kernelbuild/common
+          key: ezif-samsung-src-v1-dbb1ce47f0ea615acb2a8e70555c5347206016c6
+
       - name: Pin Samsung kernel source to EZIF and enable ccache
         shell: bash
         run: |
@@ -171,9 +177,15 @@ jobs:
           clone = 'git clone https://github.com/dx4m/android-kernel-samsung-e1s.git -b "$1" common'
           if script.count(clone) != 1:
               raise SystemExit('Expected one Samsung source checkout')
-          script = script.replace(clone, clone + ' || exit 1\n'
-              + '\tgit -C common checkout --detach dbb1ce47f0ea615acb2a8e70555c5347206016c6 || exit 1\n'
-              + '\tgrep -qx "SAMPATCHLEVEL = EZIF" common/Makefile || exit 1')
+          cached_checkout = '''if [ -d common/.git ]; then
+          \\tgit -C common reset --hard dbb1ce47f0ea615acb2a8e70555c5347206016c6 || exit 1
+          \\tgit -C common clean -ffdx || exit 1
+          else
+          \\tgit clone https://github.com/dx4m/android-kernel-samsung-e1s.git -b "$1" common || exit 1
+          \\tgit -C common checkout --detach dbb1ce47f0ea615acb2a8e70555c5347206016c6 || exit 1
+          fi
+          \\tgrep -qx "SAMPATCHLEVEL = EZIF" common/Makefile || exit 1'''
+          script = script.replace(clone, cached_checkout)
           marker = '\tgetEverything\n'
           if script.count(marker) != 2:
               raise SystemExit('Unexpected setup entry points')
