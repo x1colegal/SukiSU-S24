@@ -266,12 +266,9 @@ jobs:
           kernel = Path("kernelbuild/common/KernelSU/kernel")
           sign = kernel / "manager/apk_sign.c"
           src = sign.read_text()
-          old = """    if (certificate_size != expected_size)
-                  return false;"""
-          new = """    if (expected_size && certificate_size != expected_size)
-                  return false;"""
-          assert src.count(old) == 1
-          src = src.replace(old, new, 1)
+          pattern = re.compile(r"(?m)^([ \\t]*)if \\(certificate_size != expected_size\\)\\s*\\n\\1return false;")
+          src, count = pattern.subn(lambda m: m.group(1) + "if (expected_size && certificate_size != expected_size)\\n" + m.group(1) + "    return false;", src)
+          assert count == 1, f"certificate-size check replacement count: {count}"
           pattern = re.compile(r"(?ms)^\\s*if \\(ksu_sha256\\(cert, certificate_size, digest\\)\\) \\{.*?^\\s*valid = strcmp\\(expected_sha256, hash_str\\) == 0;")
           replacement = """    if (!expected_size || !expected_sha256) {
                   /* Android Package Manager verifies APK signatures cryptographically.
