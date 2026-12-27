@@ -48,7 +48,7 @@ runs:
                 *)        echo "Unknown root solution: $ROOT"; exit 1 ;;
             esac
             chmod +x *.sh
-            ./setup_buildchain.sh --cleanKernel "${ROOT_FLAGS[@]}" \
+            ./setup_buildchain.sh "${ROOT_FLAGS[@]}" \
                 ${{ inputs.enable_susfs == 'true' && '--enable-susfs' || '--disable-susfs' }} \
                 ${{ inputs.enable_bbg == 'true' && '--enable-bbg' || '--disable-bbg' }}
           shell: bash
