@@ -63,8 +63,8 @@ runs:
           run: |
             set -euo pipefail
             {
-              printf '%s\\n' 'samsung-source=dbb1ce47f0ea615acb2a8e70555c5347206016c6'
-              printf '%s\\n' "root=$ROOT" "susfs=$ENABLE_SUSFS" "bbg=$ENABLE_BBG"
+              printf '%s\n' 'samsung-source=dbb1ce47f0ea615acb2a8e70555c5347206016c6'
+              printf '%s\n' "root=$ROOT" "susfs=$ENABLE_SUSFS" "bbg=$ENABLE_BBG"
               sha256sum build_kernel.sh setup_buildchain.sh
               git -C kernelbuild/common rev-parse HEAD
               git -C kernelbuild/common/KernelSU rev-parse HEAD
