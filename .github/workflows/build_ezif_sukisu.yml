@@ -1,4 +1,5 @@
 name: Build SukiSU Nova for EZIF
+# Manual rebuild trigger: refreshed after increasing persistent ccache capacity to 8 GiB.
 
 on:
   workflow_dispatch:
