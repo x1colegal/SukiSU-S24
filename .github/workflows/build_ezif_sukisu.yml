@@ -290,47 +290,27 @@ jobs:
 
           cli = Path("manager-src/userspace/ksud/src/cli.rs")
           src = cli.read_text()
-          src, n = re.subn(r"(?ms)^    /// Manage dynamic userspace managers\n    Manager \{\n        \#[command\(subcommand\)\]\n        command: Manager,\n    \},\n", "", src)
-          assert n == 1, f"ksud Commands::Manager removal count: {n}"
-          src, n = re.subn(r"(?ms)^\#\[derive\(clap::Subcommand, Debug\)\]\nenum Manager \{.*?^\}\n\n", "", src)
-          assert n == 1, f"ksud Manager enum removal count: {n}"
-          src, n = re.subn(r"(?ms)^        Commands::Manager \{ command \} => match command \{.*?^        \},\n(?=        Commands::Feature)", "", src)
-          assert n == 1, f"ksud Manager dispatch removal count: {n}"
+          src, n = re.subn(r"(?ms)^    /// Authorize a manager using its package, certificate size and SHA-256\\n    Add \\{.*?^    \\},\\n", "", src)
+          assert n == 1, f"ksud Manager::Add variant removal count: {n}"
+          src, n = re.subn(r"(?ms)^            Manager::Add \\{.*?^            \\} => crate::dynamic_manager::manager_add\\(&package, cert_size, &hash\\),\\n", "", src)
+          assert n == 1, f"ksud Manager::Add dispatch removal count: {n}"
           cli.write_text(src)
-          main = Path("manager-src/userspace/ksud/src/main.rs")
-          src = main.read_text()
-          src, n = re.subn(r"(?m)^#\[cfg\(target_os = \"android\"\)\]\nmod dynamic_manager;\n", "", src)
-          assert n == 1, f"ksud dynamic_manager module removal count: {n}"
-          main.write_text(src)
 
-          ext = Path("manager-src/manager/app/src/main/java/com/sukisu/nova/ui/screen/extensions/ExtensionCatalog.kt")
-          src = ext.read_text()
-          src, n = re.subn(r"(?ms)^        ExtensionDescriptor\(\n            wireName = \"dynamic_manager\",.*?^        \),\n", "", src)
-          assert n == 1, f"extension catalog removal count: {n}"
-          ext.write_text(src)
-          routes = Path("manager-src/manager/app/src/main/java/com/sukisu/nova/ui/navigation3/Routes.kt")
-          src = routes.read_text()
-          src, n = re.subn(r"(?ms)^    @Parcelize\n    @Serializable\n    data object DynamicManagers : Route\n\n", "", src)
-          assert n == 1, f"DynamicManagers route removal count: {n}"
-          routes.write_text(src)
-          activity = Path("manager-src/manager/app/src/main/java/com/sukisu/nova/ui/MainActivity.kt")
-          src = activity.read_text()
-          src, n = re.subn(r"(?m)^import com\.sukisu\.nova\.ui\.screen\.dynamicmanagers\.DynamicManagersScreen\n", "", src)
-          assert n == 1, f"DynamicManagers import removal count: {n}"
-          src, n = re.subn(r"(?m)^\s*entry<Route\.DynamicManagers>\(swipeDismiss = swipeDismiss\) \{ DynamicManagersScreen\(\) \}\n", "", src)
-          assert n == 1, f"DynamicManagers navigation entry removal count: {n}"
-          activity.write_text(src)
-          ai = Path("manager-src/manager/app/src/main/java/com/sukisu/nova/ai/host/AiFeatureCatalog.kt")
-          src = ai.read_text()
-          src, n = re.subn(r"(?ms)^            entry\(\n                id = \"dynamic_managers\",.*?^            \),\n", "", src)
-          assert n == 1, f"AI dynamic manager feature removal count: {n}"
-          ai.write_text(src)
+          dynamic = Path("manager-src/userspace/ksud/src/dynamic_manager.rs")
+          src = dynamic.read_text()
+          src, n = re.subn(r"(?ms)^pub fn manager_add\\(.*?^\\}\\n\\n", "", src)
+          assert n == 1, f"ksud manager_add implementation removal count: {n}"
+          src, n = re.subn(r"(?ms)^fn lookup_package_uid\\(.*?^\\}\\n\\n", "", src)
+          assert n == 1, f"unused package UID lookup removal count: {n}"
+          src, n = re.subn(r"(?ms)^fn copy_manager_string.*?^\\}\\n\\n", "", src)
+          # copy_manager_string is still needed by manager_remove; keep it.
+          if n:
+              raise SystemExit("unexpected removal of shared manager string helper")
+          dynamic.write_text(src)
 
-          for path in Path("manager-src/manager/app/src/main/java").rglob("*.kt"):
-              text = path.read_text()
-              if "Route.DynamicManagers" in text or "DynamicManagersScreen" in text:
-                  raise SystemExit(f"stale DynamicManagers navigation reference in {path}")
-          print("Any APK v2 signer accepted; dynamic-manager UI and ksud CLI removed.")
+          print("Any APK v2 signer accepted; only ksud manager add (package + certificate SHA-256) removed.")
+          PY
+          
           PY
           rm -f manager-src/userspace/ksud/src/dynamic_manager.rs
 
