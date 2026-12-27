@@ -1,5 +1,5 @@
 name: Build SukiSU Nova for EZIF
-# Rebuild: fix literal-tab escaping in Samsung source cache checkout.
+# Build: validate fingerprint-based kernel artifact cache.
 
 on:
   workflow_dispatch:
