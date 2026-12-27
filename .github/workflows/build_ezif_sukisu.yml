@@ -38,7 +38,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: kernelbuild/common
-          key: ezif-samsung-src-v1-dbb1ce47f0ea615acb2a8e70555c5347206016c6
+          key: ezif-samsung-src-v2-dbb1ce47f0ea615acb2a8e70555c5347206016c6
 
       - name: Pin Samsung kernel source to EZIF and enable ccache
         shell: bash
