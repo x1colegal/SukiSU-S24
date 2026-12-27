@@ -37,7 +37,7 @@ Artifacts:
 
 | Name | Contents |
 | --- | --- |
-| SM-S921B-EZIF-SukiSU-Nova | boot.img, boot.img.tar, AK3-Kernel.zip, SHA256SUMS.txt |\n| SukiSU-Manager-arm64-v2 | Manager APK, certificate report and checksums |
+| SM-S921B-EZIF-SukiSU-Nova | AK3-Kernel.zip and SHA256SUMS.txt (no standalone boot.img or boot.img.tar) |\n| SukiSU-Manager-arm64-v2 | Manager APK, certificate report and checksums |
 | EZIF-diagnostics | Kernel configuration, Module.symvers, module list, SukiSU revision and patched kernel-side sources, cache statistics |
 
 A previous build ([run #7](https://github.com/x1colegal/kernel-buildscript-e1s/actions/runs/51502789176)) booted on the maintainer's SM-S921B and restored Wi-Fi and Manager recognition. This is not a guarantee for other builds or devices. Module startup and installation subsequently exposed a userspace UAPI mismatch.
@@ -74,7 +74,7 @@ The dedicated EZIF workflow builds the ARM64 Manager and ksud alongside the kern
 
 When the AnyKernel3 ZIP is flashed, its installer stages the APK and a small KernelSU module under `/data/adb/modules/sukisu-manager-installer`. The module's service waits until Android reports `sys.boot_completed=1`, then installs or updates `com.sukisu.nova` through Android Package Manager. A SHA-256 marker prevents reinstalling the same APK on every boot; a later kernel ZIP update replaces the staged APK and triggers an update on the next boot. The installation log is `/data/adb/ksu/manager-install.log`.
 
-**Important limitation:** this automatic installation currently applies to `AK3-Kernel.zip`. Flashing the raw `boot.img` or `boot.img.tar` does not execute AnyKernel scripts and cannot install an Android APK. Supporting a direct image flash requires patching the device's matching `init_boot.img` ramdisk (or another boot-executed component). The workflow does not fabricate or replace the Samsung init_boot image. Until that separate integration is implemented and tested, use the AnyKernel3 ZIP when automatic Manager installation is wanted.
+**Image output and ramdisk handling:** the kernel build no longer creates standalone `boot.img` or `boot.img.tar`. It produces only `AK3-Kernel.zip` for installation. AnyKernel3 reads the device's existing boot partition, unpacks it, replaces the kernel payload with the newly built `Image`, and repacks/flashes it, preserving the ramdisk already present in that boot image. The Manager installer is staged as a KernelSU module in `/data/adb/modules` and runs after Android completes boot. This is not a raw Odin `.img` workflow: Odin cannot execute AnyKernel scripts. A separate Odin package that safely updates the Samsung `init_boot` ramdisk has not been implemented.
 
 ## Local kernel builds (generic upstream scripts)
 
