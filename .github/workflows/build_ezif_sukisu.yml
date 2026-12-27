@@ -382,7 +382,7 @@ jobs:
                   ch = source[pos]
                   if in_string:
                       if escaped: escaped = False
-                      elif ch == "\\\\": escaped = True
+                      elif ch == "\\": escaped = True
                       elif ch == '"': in_string = False
                       continue
                   if ch == '"':
@@ -393,11 +393,11 @@ jobs:
                       depth -= 1
                       if depth == 0:
                           end = pos + 1
-                          while end < len(source) and source[end] in " \\t":
+                          while end < len(source) and source[end] in " \t":
                               end += 1
                           if end < len(source) and source[end] == ",":
                               end += 1
-                          if end < len(source) and source[end] == "\\n":
+                          if end < len(source) and source[end] == "\n":
                               end += 1
                           return source[:start] + source[end:]
               raise RuntimeError("Unclosed block: " + marker)
