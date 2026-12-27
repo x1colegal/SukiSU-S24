@@ -268,16 +268,8 @@ jobs:
                   return false;"""
           assert src.count(old) == 1
           src = src.replace(old, new, 1)
-          old = """    if (ksu_sha256(cert, certificate_size, digest)) {
-                  pr_info("sha256 error\\n");
-                  goto out;
-              }
-
-              hash_str[SHA256_DIGEST_SIZE * 2] = '\\0';
-              bin2hex(hash_str, digest, SHA256_DIGEST_SIZE);
-              pr_info("sha256: %s, expected: %s\\n", hash_str, expected_sha256);
-              valid = strcmp(expected_sha256, hash_str) == 0;"""
-          new = """    if (!expected_size || !expected_sha256) {
+          pattern = re.compile(r"(?ms)^\\s*if \\(ksu_sha256\\(cert, certificate_size, digest\\)\\) \\{.*?^\\s*valid = strcmp\\(expected_sha256, hash_str\\) == 0;")
+          replacement = """    if (!expected_size || !expected_sha256) {
                   /* Android Package Manager verifies APK signatures cryptographically.
                    * KernelSU only checks for a structurally valid APK v2 signing block. */
                   valid = true;
@@ -285,16 +277,16 @@ jobs:
               }
 
               if (ksu_sha256(cert, certificate_size, digest)) {
-                  pr_info("sha256 error\\n");
+                  pr_info("sha256 error\\\\n");
                   goto out;
               }
 
-              hash_str[SHA256_DIGEST_SIZE * 2] = '\\0';
+              hash_str[SHA256_DIGEST_SIZE * 2] = '\\\\0';
               bin2hex(hash_str, digest, SHA256_DIGEST_SIZE);
-              pr_info("sha256: %s, expected: %s\\n", hash_str, expected_sha256);
+              pr_info("sha256: %s, expected: %s\\\\n", hash_str, expected_sha256);
               valid = strcmp(expected_sha256, hash_str) == 0;"""
-          assert src.count(old) == 1
-          src = src.replace(old, new, 1)
+          src, count = pattern.subn(lambda _: replacement, src)
+          assert count == 1, f"APK certificate hash block replacement count: {count}"
           old = "return check_v2_signature(path, EXPECTED_SIZE, EXPECTED_HASH);"
           assert src.count(old) == 1
           src = src.replace(old, "return check_v2_signature(path, 0, NULL);", 1)
