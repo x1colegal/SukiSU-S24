@@ -311,9 +311,6 @@ jobs:
           print("Any APK v2 signer accepted; only ksud manager add (package + certificate SHA-256) removed.")
           PY
           
-          PY
-          rm -f manager-src/userspace/ksud/src/dynamic_manager.rs
-
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
