@@ -53,8 +53,52 @@ runs:
                 ${{ inputs.enable_bbg == 'true' && '--enable-bbg' || '--disable-bbg' }}
           shell: bash
 
+        - name: Calculate kernel build fingerprint
+          id: kernel-fingerprint
+          shell: bash
+          env:
+            ROOT: ${{ inputs.root }}
+            ENABLE_SUSFS: ${{ inputs.enable_susfs }}
+            ENABLE_BBG: ${{ inputs.enable_bbg }}
+          run: |
+            set -euo pipefail
+            {
+              printf '%s\\n' 'samsung-source=dbb1ce47f0ea615acb2a8e70555c5347206016c6'
+              printf '%s\\n' "root=$ROOT" "susfs=$ENABLE_SUSFS" "bbg=$ENABLE_BBG"
+              sha256sum build_kernel.sh setup_buildchain.sh
+              git -C kernelbuild/common rev-parse HEAD
+              git -C kernelbuild/common/KernelSU rev-parse HEAD
+              git -C kernelbuild/common diff --binary
+              git -C kernelbuild/common/KernelSU diff --binary
+            } > "$RUNNER_TEMP/kernel-fingerprint.txt"
+            fingerprint=$(sha256sum "$RUNNER_TEMP/kernel-fingerprint.txt" | cut -d' ' -f1)
+            echo "value=$fingerprint" >> "$GITHUB_OUTPUT"
+            echo "Kernel fingerprint: $fingerprint"
+
+        - name: Restore compiled kernel
+          id: kernel-cache
+          uses: actions/cache/restore@v4
+          with:
+            path: |
+              out/
+              kernelbuild/AK3/Image
+            key: ezif-kernel-build-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.kernel-fingerprint.outputs.value }}
+
         - name: Build Kernel
+          if: steps.kernel-cache.outputs.cache-hit != 'true'
           run: |
             ./build_kernel.sh --disable-samsung-protection
+            test -s out/arch/arm64/boot/Image
+            mkdir -p kernelbuild/AK3
+            cp out/arch/arm64/boot/Image kernelbuild/AK3/Image
             df -h /
           shell: bash
+
+        - name: Save compiled kernel
+          if: steps.kernel-cache.outputs.cache-hit != 'true' && success()
+          uses: actions/cache/save@v4
+          with:
+            path: |
+              out/
+              kernelbuild/AK3/Image
+            key: ezif-kernel-build-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.kernel-fingerprint.outputs.value }}
