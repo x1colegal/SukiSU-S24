@@ -524,7 +524,7 @@ jobs:
               text = text.replace(line, "")
           text, count = re.subn(r"(?m)^\s*val dynamicManagers = runCatching \{ getDynamicManagers\(\) \}\.getOrNull\(\)\n", "", text)
           assert count == 1, f"AI dynamicManagers snapshot: {count}"
-          text, count = re.subn(r"(?ms)^\s*put\(\"dynamic_managers\", buildJsonObject \{.*?^\s*\}\)\n", "", text)
+          text, count = re.subn(r"(?ms)^            put\("dynamic_managers", buildJsonObject \{.*?^            \}\)\n", "", text)
           assert count == 1, f"AI dynamic_managers output: {count}"
           ai_ext.write_text(text)
 
