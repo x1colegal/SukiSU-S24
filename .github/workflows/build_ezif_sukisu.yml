@@ -1,5 +1,5 @@
 name: Build SukiSU Nova for EZIF
-# Manual rebuild trigger: dynamic-manager CLI and extension removal build.
+# Build with persistent Samsung kernel source cache and 8 GiB ccache.
 
 on:
   workflow_dispatch:
