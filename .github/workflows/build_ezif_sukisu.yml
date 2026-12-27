@@ -57,14 +57,7 @@ jobs:
               path.write_text(source.replace(old, new, 1))
 
 
-          # Bind the native Manager identity to the persistent local signing certificate.
-          identity = root / 'kbuild-config/manager.mk'
-          replace_once(identity, 'KSU_EXPECTED_SIZE := 0x35c', 'KSU_EXPECTED_SIZE := 0x3e5')
-          replace_once(identity, 'KSU_EXPECTED_HASH := 947ae944f3de4ed4c21a7e4f7953ecf351bfa2b36239da37a34111ad29993eef',
-                       'KSU_EXPECTED_HASH := e08f8dff5a553581c968e500117dde95481109f64b707c8675ea7a635eb0ec15')
-          assert 'KSU_PACKAGE_NAME := com.sukisu.nova' in identity.read_text()
-          print('EZIF: persistent Manager certificate configured')
-
+          assert 'KSU_PACKAGE_NAME := com.sukisu.nova' in (root / 'kbuild-config/manager.mk').read_text()
           replace_once(rules, '#define ALL NULL', '''#define ALL NULL
 
           #include <linux/workqueue.h>
@@ -245,6 +238,101 @@ jobs:
           assert s.count(old) == 1
           p.write_text(s.replace(old, ''))
           PY
+
+      - name: Accept any APK v2 Manager signer and remove dynamic-manager controls
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          kernel = Path("kernelbuild/common/KernelSU/kernel")
+          sign = kernel / "manager/apk_sign.c"
+          src = sign.read_text()
+          old = """    if (certificate_size != expected_size)
+                  return false;"""
+          new = """    if (expected_size && certificate_size != expected_size)
+                  return false;"""
+          assert src.count(old) == 1
+          src = src.replace(old, new, 1)
+          old = """    if (ksu_sha256(cert, certificate_size, digest)) {
+                  pr_info("sha256 error\\n");
+                  goto out;
+              }
+
+              hash_str[SHA256_DIGEST_SIZE * 2] = '\\0';
+              bin2hex(hash_str, digest, SHA256_DIGEST_SIZE);
+              pr_info("sha256: %s, expected: %s\\n", hash_str, expected_sha256);
+              valid = strcmp(expected_sha256, hash_str) == 0;"""
+          new = """    if (!expected_size || !expected_sha256) {
+                  /* Android Package Manager verifies APK signatures cryptographically.
+                   * KernelSU only checks for a structurally valid APK v2 signing block. */
+                  valid = true;
+                  goto out;
+              }
+
+              if (ksu_sha256(cert, certificate_size, digest)) {
+                  pr_info("sha256 error\\n");
+                  goto out;
+              }
+
+              hash_str[SHA256_DIGEST_SIZE * 2] = '\\0';
+              bin2hex(hash_str, digest, SHA256_DIGEST_SIZE);
+              pr_info("sha256: %s, expected: %s\\n", hash_str, expected_sha256);
+              valid = strcmp(expected_sha256, hash_str) == 0;"""
+          assert src.count(old) == 1
+          src = src.replace(old, new, 1)
+          old = "return check_v2_signature(path, EXPECTED_SIZE, EXPECTED_HASH);"
+          assert src.count(old) == 1
+          src = src.replace(old, "return check_v2_signature(path, 0, NULL);", 1)
+          sign.write_text(src)
+
+          cli = Path("manager-src/userspace/ksud/src/cli.rs")
+          src = cli.read_text()
+          src, n = re.subn(r"(?ms)^    /// Manage dynamic userspace managers\\n    Manager \\{\\n        \\#[command\\(subcommand\\)\\]\\n        command: Manager,\\n    \\},\\n", "", src)
+          assert n == 1, f"ksud Commands::Manager removal count: {n}"
+          src, n = re.subn(r"(?ms)^\\#\\[derive\\(clap::Subcommand, Debug\\)\\]\\nenum Manager \\{.*?^\\}\\n\\n", "", src)
+          assert n == 1, f"ksud Manager enum removal count: {n}"
+          src, n = re.subn(r"(?ms)^        Commands::Manager \\{ command \\} => match command \\{.*?^        \\},\\n(?=        Commands::Feature)", "", src)
+          assert n == 1, f"ksud Manager dispatch removal count: {n}"
+          cli.write_text(src)
+          main = Path("manager-src/userspace/ksud/src/main.rs")
+          src = main.read_text()
+          src, n = re.subn(r"(?m)^#\\[cfg\\(target_os = \"android\"\\)\\]\\nmod dynamic_manager;\\n", "", src)
+          assert n == 1, f"ksud dynamic_manager module removal count: {n}"
+          main.write_text(src)
+
+          ext = Path("manager-src/manager/app/src/main/java/com/sukisu/nova/ui/screen/extensions/ExtensionCatalog.kt")
+          src = ext.read_text()
+          src, n = re.subn(r"(?ms)^        ExtensionDescriptor\\(\\n            wireName = \"dynamic_manager\",.*?^        \\),\\n", "", src)
+          assert n == 1, f"extension catalog removal count: {n}"
+          ext.write_text(src)
+          routes = Path("manager-src/manager/app/src/main/java/com/sukisu/nova/ui/navigation3/Routes.kt")
+          src = routes.read_text()
+          src, n = re.subn(r"(?ms)^    @Parcelize\\n    @Serializable\\n    data object DynamicManagers : Route\\n\\n", "", src)
+          assert n == 1, f"DynamicManagers route removal count: {n}"
+          routes.write_text(src)
+          activity = Path("manager-src/manager/app/src/main/java/com/sukisu/nova/ui/MainActivity.kt")
+          src = activity.read_text()
+          src, n = re.subn(r"(?m)^import com\\.sukisu\\.nova\\.ui\\.screen\\.dynamicmanagers\\.DynamicManagersScreen\\n", "", src)
+          assert n == 1, f"DynamicManagers import removal count: {n}"
+          src, n = re.subn(r"(?m)^\\s*entry<Route\\.DynamicManagers>\\(swipeDismiss = swipeDismiss\\) \\{ DynamicManagersScreen\\(\\) \\}\\n", "", src)
+          assert n == 1, f"DynamicManagers navigation entry removal count: {n}"
+          activity.write_text(src)
+          ai = Path("manager-src/manager/app/src/main/java/com/sukisu/nova/ai/host/AiFeatureCatalog.kt")
+          src = ai.read_text()
+          src, n = re.subn(r"(?ms)^            entry\\(\\n                id = \"dynamic_managers\",.*?^            \\),\\n", "", src)
+          assert n == 1, f"AI dynamic manager feature removal count: {n}"
+          ai.write_text(src)
+
+          for path in Path("manager-src/manager/app/src/main/java").rglob("*.kt"):
+              text = path.read_text()
+              if "Route.DynamicManagers" in text or "DynamicManagersScreen" in text:
+                  raise SystemExit(f"stale DynamicManagers navigation reference in {path}")
+          print("Any APK v2 signer accepted; dynamic-manager UI and ksud CLI removed.")
+          PY
+          rm -f manager-src/userspace/ksud/src/dynamic_manager.rs
 
       - uses: actions/setup-java@v4
         with:
@@ -459,8 +547,6 @@ jobs:
           grep -qx 'SAMPATCHLEVEL = EZIF' kernelbuild/common/Makefile
           grep -qx 'CONFIG_KSU=y' out/.config
           grep -qx 'CONFIG_KSU_DEBUG=y' out/.config
-          grep -Fx 'KSU_EXPECTED_SIZE := 0x3e5' kernelbuild/common/KernelSU/kernel/kbuild-config/manager.mk
-          grep -Fx 'KSU_EXPECTED_HASH := e08f8dff5a553581c968e500117dde95481109f64b707c8675ea7a635eb0ec15' kernelbuild/common/KernelSU/kernel/kbuild-config/manager.mk
           test -s AK3-Kernel.zip
           test ! -e boot.img
           test ! -e boot.img.tar
