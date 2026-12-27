@@ -350,20 +350,23 @@ jobs:
           DONE="$MODDIR/installed.sha256"
           LOG=/data/adb/ksu/manager-install.log
           [ -s "$APK" ] && [ -n "$WANT" ] || exit 0
-          n=0
-          while [ "$(getprop sys.boot_completed)" != "1" ] && [ "$n" -lt 180 ]; do
-            sleep 2
-            n=$((n + 1))
-          done
-          [ "$(getprop sys.boot_completed)" = "1" ] || exit 0
-          HAVE="$(cat "$DONE" 2>/dev/null)"
-          if [ "$HAVE" = "$WANT" ] && pm path com.sukisu.nova >/dev/null 2>&1; then
-            exit 0
-          fi
-          mkdir -p /data/adb/ksu
-          if pm install -r -g --user 0 "$APK" > "$LOG" 2>&1; then
-            printf '%s\n' "$WANT" > "$DONE"
-          fi
+          (
+            n=0
+            while [ "$(getprop sys.boot_completed)" != "1" ] && [ "$n" -lt 180 ]; do
+              sleep 2
+              n=$((n + 1))
+            done
+            [ "$(getprop sys.boot_completed)" = "1" ] || exit 0
+            HAVE="$(cat "$DONE" 2>/dev/null)"
+            if [ "$HAVE" = "$WANT" ] && pm path com.sukisu.nova >/dev/null 2>&1; then
+              exit 0
+            fi
+            mkdir -p /data/adb/ksu
+            if pm install -r -g --user 0 "$APK" > "$LOG" 2>&1; then
+              printf '%s\\n' "$WANT" > "$DONE"
+            fi
+          ) </dev/null >/dev/null 2>&1 &
+          exit 0
           EOF
             chmod 0644 "$MODDIR/Manager.apk" "$MODDIR/Manager.sha256" "$MODDIR/module.prop"
             chmod 0755 "$MODDIR/service.sh"
