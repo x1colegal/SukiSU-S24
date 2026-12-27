@@ -273,9 +273,9 @@ jobs:
           assert src.count(old) == 1, "certificate-size comparison not found exactly once"
           src = src.replace(old, "if (expected_size && certificate_size != expected_size)", 1)
 
-          hash_start = src.index("if (ksu_sha256(cert, certificate_size, digest)) {")
-          hash_end_marker = "valid = strcmp(expected_sha256, hash_str) == 0;"
-          hash_end = src.index(hash_end_marker, hash_start) + len(hash_end_marker)
+          hash_pattern = re.compile(
+              r"(?s)if\\s*\\(ksu_sha256\\(cert,\\s*certificate_size,\\s*digest\\)\\)\\s*\\{.*?valid\\s*=\\s*strcmp\\(expected_sha256,\\s*hash_str\\)\\s*==\\s*0;"
+          )
           replacement = """if (!expected_size || !expected_sha256) {
                   /* Android Package Manager verifies APK signatures cryptographically.
                    * KernelSU only checks for a structurally valid APK v2 signing block. */
@@ -292,7 +292,9 @@ jobs:
               bin2hex(hash_str, digest, SHA256_DIGEST_SIZE);
               pr_info("sha256: %s, expected: %s\\n", hash_str, expected_sha256);
               valid = strcmp(expected_sha256, hash_str) == 0;"""
-          src = src[:hash_start] + replacement + src[hash_end:]
+          src, count = hash_pattern.subn(lambda _: replacement, src, count=1)
+          assert count == 1, "APK certificate hash block not found"
+
           old = "return check_v2_signature(path, EXPECTED_SIZE, EXPECTED_HASH);"
           assert src.count(old) == 1
           src = src.replace(old, "return check_v2_signature(path, 0, NULL);", 1)
