@@ -359,7 +359,7 @@ jobs:
           fi
           mkdir -p /data/adb/ksu
           if pm install -r -g --user 0 "$APK" > "$LOG" 2>&1; then
-            printf '%s\\n' "$WANT" > "$DONE"
+            printf '%s\n' "$WANT" > "$DONE"
           fi
           EOF
             chmod 0644 "$MODDIR/Manager.apk" "$MODDIR/Manager.sha256" "$MODDIR/module.prop"
