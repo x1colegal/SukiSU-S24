@@ -322,12 +322,10 @@ sed -i 's/echo ""$/echo "+"/' "$KERNEL_DIR/scripts/setlocalversion"
 
 if [ -e $OUTPUT_DIR/arch/arm64/boot/Image ]; then
 	echo "[✅] Kernel build finished."
-	python3 $TOOLS/mkbootimg/mkbootimg.py --header_version 4 --kernel $OUTPUT_DIR/arch/arm64/boot/Image --cmdline '' --out $CURRENT_DIR/boot.img
-	echo "[✅] Boot image generated at ${CURRENT_DIR}/boot.img"
-	tar -cf $CURRENT_DIR/boot.img.tar boot.img
-	echo "[✅] Odin flashable image at ${CURRENT_DIR}/boot.img.tar"
-	
-	cp $OUTPUT_DIR/arch/arm64/boot/Image $KERNELBUILD/AK3/Image
+	# Keep the existing device ramdisk: AnyKernel3 splits the on-device boot image,
+	# replaces only the kernel payload, then repacks and flashes it.
+	rm -f "$CURRENT_DIR/boot.img" "$CURRENT_DIR/boot.img.tar" "$CURRENT_DIR/AK3-Kernel.zip"
+	cp "$OUTPUT_DIR/arch/arm64/boot/Image" "$KERNELBUILD/AK3/Image"
 	cd $KERNELBUILD/AK3/
 	zip -q -r9 ../../AK3-Kernel.zip * -x .git README.md *placeholder
 	cd $CURRENT_DIR
