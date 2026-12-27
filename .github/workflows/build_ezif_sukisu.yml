@@ -316,6 +316,65 @@ jobs:
           cp manager-src/manager-dist/SHA256SUMS.txt kernel-manager/
           mkdir -p kernelbuild/AK3
           cp manager-src/manager-dist/Manager-arm64-uapi7-v2.apk kernelbuild/AK3/Manager.apk
+          cp manager-src/manager-dist/SHA256SUMS.txt kernelbuild/AK3/Manager.sha256
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("kernelbuild/AK3/anykernel.sh")
+          source = p.read_text()
+          marker = "split_boot;\\nflash_boot;"
+          assert source.count(marker) == 1, "Unexpected AnyKernel flash entry point"
+          install = r"""
+          # Stage the signed SukiSU Manager for installation after Android finishes booting.
+          # AnyKernel runs in recovery; PackageManager is not available here.
+          if [ -f "$AKHOME/Manager.apk" ] && [ -d /data/adb ]; then
+            MODDIR=/data/adb/modules/sukisu-manager-installer
+            mkdir -p "$MODDIR"
+            cp -f "$AKHOME/Manager.apk" "$MODDIR/Manager.apk" || abort "Unable to stage SukiSU Manager APK"
+            cp -f "$AKHOME/Manager.sha256" "$MODDIR/Manager.sha256" || abort "Unable to stage Manager checksum"
+            cat > "$MODDIR/module.prop" <<'EOF'
+          id=sukisu-manager-installer
+          name=SukiSU Nova Manager installer
+          version=1.0
+          versionCode=1
+          author=x1co
+          description=Installs or updates the bundled signed SukiSU Nova Manager after Android PackageManager is ready.
+          EOF
+            cat > "$MODDIR/service.sh" <<'EOF'
+          #!/system/bin/sh
+          MODDIR=/data/adb/modules/sukisu-manager-installer
+          APK="$MODDIR/Manager.apk"
+          WANT="$(awk '{print $1}' "$MODDIR/Manager.sha256" 2>/dev/null)"
+          DONE="$MODDIR/installed.sha256"
+          LOG=/data/adb/ksu/manager-install.log
+          [ -s "$APK" ] && [ -n "$WANT" ] || exit 0
+          n=0
+          while [ "$(getprop sys.boot_completed)" != "1" ] && [ "$n" -lt 180 ]; do
+            sleep 2
+            n=$((n + 1))
+          done
+          [ "$(getprop sys.boot_completed)" = "1" ] || exit 0
+          HAVE="$(cat "$DONE" 2>/dev/null)"
+          if [ "$HAVE" = "$WANT" ] && pm path com.sukisu.nova >/dev/null 2>&1; then
+            exit 0
+          fi
+          mkdir -p /data/adb/ksu
+          if pm install -r -g --user 0 "$APK" > "$LOG" 2>&1; then
+            printf '%s\\n' "$WANT" > "$DONE"
+          fi
+          EOF
+            chmod 0644 "$MODDIR/Manager.apk" "$MODDIR/Manager.sha256" "$MODDIR/module.prop"
+            chmod 0755 "$MODDIR/service.sh"
+            ui_print "SukiSU Manager staged; installation will run after Android boot."
+          else
+            ui_print "WARNING: /data/adb unavailable; Manager was not staged."
+          fi
+
+          split_boot;
+          flash_boot;
+          """
+          source = source.replace(marker, install, 1)
+          p.write_text(source)
+          PY
           (cd kernelbuild/AK3 && zip -q -r9 ../../AK3-Kernel.zip . -x .git README.md '*placeholder')
           mkdir -p dist
           cp manager-src/manager-dist/* dist/
