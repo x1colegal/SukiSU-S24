@@ -104,5 +104,3 @@ runs:
               out/
               kernelbuild/AK3/Image
             key: ezif-kernel-build-v2-${{ runner.os }}-${{ runner.arch }}-${{ inputs.root }}-${{ inputs.enable_susfs }}-${{ inputs.enable_bbg }}-${{ steps.kernel-fingerprint.outputs.value }}
-            restore-keys: |
-              ezif-kernel-build-v2-${{ runner.os }}-${{ runner.arch }}-${{ inputs.root }}-${{ inputs.enable_susfs }}-${{ inputs.enable_bbg }}-
