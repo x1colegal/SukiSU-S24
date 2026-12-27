@@ -273,9 +273,14 @@ jobs:
           echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/30.0.16248370" >> "$GITHUB_ENV"
           sudo apt-get update
           sudo apt-get install -y clang libclang-dev
-          rustup update stable
+          if ! command -v rustup >/dev/null 2>&1; then
+            curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain stable
+          fi
+          source "$HOME/.cargo/env"
+          rustup toolchain install stable --profile minimal
           rustup default stable
           rustup target add aarch64-linux-android
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
 
       - name: Build arm64 ksud and Manager APK
         working-directory: manager-src
