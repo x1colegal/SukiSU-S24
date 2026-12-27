@@ -263,7 +263,7 @@ jobs:
           sign = kernel / "manager/apk_sign.c"
           src = sign.read_text()
           old = """    if (certificate_size != expected_size)
-                  return false;"""
+        return false;"""
           new = """    if (expected_size && certificate_size != expected_size)
                   return false;"""
           assert src.count(old) == 1
