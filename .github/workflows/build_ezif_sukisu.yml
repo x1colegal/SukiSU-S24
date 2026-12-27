@@ -363,7 +363,7 @@ jobs:
             fi
             mkdir -p /data/adb/ksu
             if pm install -r -g --user 0 "$APK" > "$LOG" 2>&1; then
-              printf '%s\\n' "$WANT" > "$DONE"
+              printf '%s\n' "$WANT" > "$DONE"
             fi
           ) </dev/null >/dev/null 2>&1 &
           exit 0
