@@ -30,7 +30,7 @@ LOCALVERSION=""
 OTHER_ARGS=()
 PATCHLEVEL="$(./setup_buildchain.sh --getSamsungPatchLevel)"
 
-VERSION="-android14-11-${PATCHLEVEL}-dx4m"
+VERSION="-android14-11-${PATCHLEVEL}-x1colegal"
 TARGETSOC="s5e9945"
 
 if [ ! -d "$PREBUILTS" ]; then
