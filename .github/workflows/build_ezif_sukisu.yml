@@ -288,6 +288,45 @@ jobs:
           src = src.replace(old, "return check_v2_signature(path, 0, NULL);", 1)
           sign.write_text(src)
 
+          # Any installed app with an explicitly granted KernelSU root profile
+          # may use manager-only APIs. No certificate hash/size registration.
+          dynamic = kernel / "extension/dynamic_manager.c"
+          src = dynamic.read_text()
+          include = '#include "policy/allowlist.h"'
+          if include not in src:
+              src = src.replace('#include "ksu.h"', '#include "ksu.h"\\n' + include, 1)
+          old = """bool ksu_manager_uid_authorized(uid_t uid)
+          {
+              uid_t appid = uid % KSU_PER_USER_RANGE;
+
+              if (likely(ksu_is_manager_appid_valid()) && ksu_get_manager_appid() == appid)
+                  return true;
+              return ksu_manager_enabled() && ksu_dynamic_manager_uid_registered(uid);
+          }"""
+          new = """bool ksu_manager_uid_authorized(uid_t uid)
+          {
+              struct app_profile *profile;
+              bool root_granted = false;
+              uid_t appid = uid % KSU_PER_USER_RANGE;
+
+              if (likely(ksu_is_manager_appid_valid()) && ksu_get_manager_appid() == appid)
+                  return true;
+
+              rcu_read_lock();
+              profile = ksu_get_app_profile(appid);
+              if (profile)
+                  root_granted = profile->allow_su;
+              rcu_read_unlock();
+
+              if (profile)
+                  ksu_put_app_profile(profile);
+
+              return root_granted;
+          }"""
+          assert src.count(old) == 1, "manager UID authorization function changed"
+          src = src.replace(old, new, 1)
+          dynamic.write_text(src)
+
           cli = Path("manager-src/userspace/ksud/src/cli.rs")
           src = cli.read_text()
           src, n = re.subn(r"(?ms)^    /// Authorize a manager using its package, certificate size and SHA-256\\n    Add \\{.*?^    \\},\\n", "", src)
