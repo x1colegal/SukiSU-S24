@@ -198,6 +198,7 @@ jobs:
           if script.count(marker) != 1:
               raise SystemExit('Unexpected setup state-file boundary')
           script = script.replace(marker, 'fi\n\n[ -d "$KERNELBUILD/AK3" ] || getAnyKernel\n\n# Always update state files so build_kernel.sh picks up the current configuration')
+          path.write_text(script)
           path = Path('build_kernel.sh')
           script = path.read_text()
           original = 'ARGS="CC=clang LD=ld.lld ARCH=arm64 LLVM=1 LLVM_IAS=1"'
@@ -472,7 +473,7 @@ jobs:
       - name: Verify source and artifacts
         shell: bash
         run: |
-          set -euo pipefail
+          set -euxo pipefail
           test "$(git -C kernelbuild/common rev-parse HEAD)" = dbb1ce47f0ea615acb2a8e70555c5347206016c6
           grep -qx 'SAMPATCHLEVEL = EZIF' kernelbuild/common/Makefile
           grep -qx 'CONFIG_KSU=y' out/.config
@@ -483,6 +484,7 @@ jobs:
           unzip -l AK3-Kernel.zip | grep -E '[[:space:]]Manager.apk$'
           unzip -l AK3-Kernel.zip | grep -E '[[:space:]]anykernel.sh$'
           unzip -l AK3-Kernel.zip | grep -E '[[:space:]]Image$'
+          unzip -tq AK3-Kernel.zip
           sha256sum AK3-Kernel.zip > SHA256SUMS.txt
 
       - uses: actions/upload-artifact@v6
