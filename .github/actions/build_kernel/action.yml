@@ -55,12 +55,12 @@ runs:
           run: |
             set -euo pipefail
             {
-              printf '%s\n' 'samsung-source=dbb1ce47f0ea615acb2a8e70555c5347206016c6'
+              printf '%s\n' 'source=x1colegal/SukiSU-S24-Kernel'
               printf '%s\n' "root=$ROOT" "susfs=$ENABLE_SUSFS" "bbg=$ENABLE_BBG"
               sha256sum build_kernel.sh setup_buildchain.sh .github/actions/build_kernel/action.yml
               sha256sum kernelbuild/common/KernelSU/kernel/kbuild-config/manager.mk
               git -C kernelbuild/common rev-parse HEAD
-              git -C kernelbuild/common/KernelSU rev-parse HEAD
+              cat kernelbuild/common/SukiSU-revision.txt
               git -C kernelbuild/common diff --binary
               git -C kernelbuild/common/KernelSU diff --binary
             } > "$RUNNER_TEMP/kernel-fingerprint.txt"
