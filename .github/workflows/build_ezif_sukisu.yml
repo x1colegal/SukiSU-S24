@@ -1,5 +1,5 @@
 name: Build SukiSU Nova for EZIF
-# Build: EZIF with persistent Manager signing and manual APK installation.
+# Build: fingerprint the actual Manager signer, force EZIF localversion, and package AK3 + Manager.
 
 on:
   workflow_dispatch:
