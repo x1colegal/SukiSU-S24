@@ -13,6 +13,8 @@ jobs:
   release:
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
+
       - name: Download verified Build 66 artifact
         uses: actions/download-artifact@v4
         with:
