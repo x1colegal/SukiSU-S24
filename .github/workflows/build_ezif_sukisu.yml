@@ -61,6 +61,8 @@ jobs:
             sleep 10
           done
           git -C kernelbuild/common log -100 --format=%s | grep -iE 'bbr.*(v3|version 3)'
+          grep -q '^#define BBR_VERSION[[:space:]]*3' kernelbuild/common/net/ipv4/tcp_bbr.c
+          grep -qx 'CONFIG_DEFAULT_TCP_CONG="bbr"' kernelbuild/common/arch/arm64/configs/e1s_defconfig
           python3 - <<'PY'
           from pathlib import Path
           path = Path('build_kernel.sh')
