@@ -410,8 +410,7 @@ jobs:
           cp manager-src/manager-dist/certificate.txt kernel-manager/
           cp manager-src/manager-dist/SHA256SUMS.txt kernel-manager/
           mkdir -p kernelbuild/AK3
-          cp manager-src/manager-dist/Manager-arm64-uapi7-v2.apk kernelbuild/AK3/Manager.apk
-          (cd kernelbuild/AK3 && sha256sum Manager.apk > Manager.sha256)
+          rm -f kernelbuild/AK3/Manager.apk kernelbuild/AK3/Manager.sha256
           python3 - <<'PY'
           from pathlib import Path
           Path('kernelbuild/AK3/banner').write_text("         __\n        /\\_\\\n __  __ \\/_/   ___     ___\n/\\ \\/'\\ /\\ \\ /'___\\  / __`\\\n\\/>  </ \\ \\ \\\\ \\__/ /\\ \\L\\ \\\n /\\_/\\_\\ \\ \\_\\\\____\\\\ \\____/\n \\//\\/_/  \\/_/\\/___/ \\/___/\n")
@@ -422,7 +421,7 @@ jobs:
           source = source.replace(old_label, "kernel.string=KernelSU/SukiSU Kernel by x1colegal")
           p.write_text(source)
           PY
-          (cd kernelbuild/AK3 && zip -q -r9 ../../AK3-Kernel.zip . -x .git README.md '*placeholder')
+          (cd kernelbuild/AK3 && zip -q -r0 ../../AK3-Kernel.zip . -x .git README.md '*placeholder')
           mkdir -p dist
           cp manager-src/manager-dist/* dist/
           sha256sum AK3-Kernel.zip dist/Manager-arm64-uapi7-v2.apk > dist/KERNEL-SHA256SUMS.txt
@@ -468,16 +467,20 @@ jobs:
           test -s AK3-Kernel.zip
           test ! -e boot.img
           test ! -e boot.img.tar
-          unzip -l AK3-Kernel.zip | grep -E '[[:space:]]Manager.apk$'
+          test -s dist/Manager-arm64-uapi7-v2.apk
+          if unzip -Z1 AK3-Kernel.zip | grep -Fx Manager.apk; then exit 1; fi
           unzip -l AK3-Kernel.zip | grep -E '[[:space:]]anykernel.sh$'
           unzip -l AK3-Kernel.zip | grep -E '[[:space:]]Image$'
           unzip -tq AK3-Kernel.zip
-          sha256sum AK3-Kernel.zip > SHA256SUMS.txt
+          cp dist/Manager-arm64-uapi7-v2.apk Manager.apk
+          sha256sum AK3-Kernel.zip Manager.apk > SHA256SUMS.txt
 
       - uses: actions/upload-artifact@v6
         with:
           name: SM-S921B-EZIF-SukiSU-Nova
+          compression-level: 0
           if-no-files-found: error
           path: |
             AK3-Kernel.zip
+            Manager.apk
             SHA256SUMS.txt
