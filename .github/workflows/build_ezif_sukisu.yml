@@ -79,12 +79,20 @@ jobs:
           script = script.replace(marker, '''# EZIF diagnostic configuration
           make -C "${KERNEL_DIR}" O="${OUTPUT_DIR}" "${ARGS[@]}" olddefconfig || exit 1
           grep -qx 'CONFIG_KSU_DEBUG=y' "${CONFIG_FILE}" || exit 1
-          for option in ZRAM_DEF_COMP_ZSTD CRYPTO_LZO CRYPTO_LZ4 CRYPTO_ZSTD CRYPTO_LZ4HC TCP_CONG_ADVANCED TCP_CONG_BBR NET_SCH_FQ DEFAULT_BBR NETFILTER NETFILTER_ADVANCED NF_CONNTRACK NF_NAT IP6_NF_IPTABLES IP6_NF_NAT IP6_NF_TARGET_MASQUERADE; do grep -qx "CONFIG_$option=y" "${CONFIG_FILE}" || { echo "Missing CONFIG_$option"; exit 1; }; done
+          for option in ZRAM_DEF_COMP_ZSTD CRYPTO_LZO CRYPTO_LZ4 CRYPTO_ZSTD CRYPTO_LZ4HC TCP_CONG_ADVANCED TCP_CONG_BBR NET_SCH_FQ DEFAULT_BBRV3 TCP_CONG_BBRV3 NETFILTER NETFILTER_ADVANCED NF_CONNTRACK NF_NAT IP6_NF_IPTABLES IP6_NF_NAT IP6_NF_TARGET_MASQUERADE; do grep -qx "CONFIG_$option=y" "${CONFIG_FILE}" || { echo "Missing CONFIG_$option"; exit 1; }; done
           grep -qx 'CONFIG_ZRAM=y' "${CONFIG_FILE}" || exit 1
           grep -qx 'CONFIG_ZSMALLOC=y' "${CONFIG_FILE}" || exit 1
           grep -qx 'CONFIG_ZRAM_DEF_COMP="zstd"' "${CONFIG_FILE}" || exit 1
+          grep -qx 'CONFIG_ZRAM_DEF_COMP_ZSTD=y' "${CONFIG_FILE}" || exit 1
           grep -qx '# CONFIG_NF_TABLES is not set' "${CONFIG_FILE}" || exit 1
-          grep -qx 'CONFIG_DEFAULT_TCP_CONG="bbr"' "${CONFIG_FILE}" || exit 1
+          grep -qx 'CONFIG_DEFAULT_TCP_CONG="bbrv3"' "${CONFIG_FILE}" || exit 1
+          grep -q '^obj-.*CONFIG_TCP_CONG_BBRV3.*tcp_bbrv3.o' "${KERNEL_DIR}/net/ipv4/Makefile" || exit 1
+          grep -q '\.name[[:space:]]*= "bbrv3"' "${KERNEL_DIR}/net/ipv4/tcp_bbrv3.c" || exit 1
+          grep -q '\.name[[:space:]]*= "bbr"' "${KERNEL_DIR}/net/ipv4/tcp_bbr.c" || exit 1
+          grep -qx 'CONFIG_TCP_CONG_BBR=y' "${CONFIG_FILE}" || exit 1
+          grep -qx 'CONFIG_TCP_CONG_BBRV3=y' "${CONFIG_FILE}" || exit 1
+          grep -qx 'CONFIG_KSU_SUSFS=y' "${CONFIG_FILE}" || exit 1
+          grep -qx 'CONFIG_KSU_SUSFS_INLINE_HOOK=y' "${CONFIG_FILE}" || exit 1
           # Compile
           ''')
           path.write_text(script)
