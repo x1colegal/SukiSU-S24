@@ -132,74 +132,15 @@ function ksuDir() {
 	return 1
 }
 
-# Samsung drops some GKI includes (e.g. <trace/hooks/blk.h> in fs/namespace.c).
-# Upstream patches use them as context, so hunks fail. Remove #include context
-# lines that don't exist in the target file and fix the hunk line counts;
-# --fuzz then finds the right spot.
-function adaptPatchToSource() {
-	local patchfile="$1"
-	awk '
-	function flush(   i, h, a, b) {
-		if (hunk == "") return
-		h = hunk
-		if (drop) {
-			match(h, /-[0-9]+,[0-9]+/); split(substr(h, RSTART + 1, RLENGTH - 1), a, ",")
-			sub(/-[0-9]+,[0-9]+/, "-" a[1] "," a[2] - drop, h)
-			match(h, /\+[0-9]+,[0-9]+/); split(substr(h, RSTART + 1, RLENGTH - 1), b, ",")
-			sub(/\+[0-9]+,[0-9]+/, "+" b[1] "," b[2] - drop, h)
-		}
-		print h
-		for (i = 1; i <= n; i++) print buf[i]
-		hunk = ""; n = 0; drop = 0
-	}
-	/^diff --git / { flush(); delete have; print; next }
-	/^\+\+\+ b\// {
-		target = substr($0, 7)
-		while ((getline line < target) > 0) have[line] = 1
-		close(target)
-		print; next
-	}
-	/^@@ / { flush(); hunk = $0; next }
-	hunk != "" {
-		if ($0 ~ /^ #include / && !(substr($0, 2) in have)) {
-			print "[💠]   dropped missing context in " target ": " substr($0, 2) > "/dev/stderr"
-			drop++; next
-		}
-		buf[++n] = $0; next
-	}
-	{ print }
-	END { flush() }
-	' "$patchfile" > "$patchfile.adapted" && mv "$patchfile.adapted" "$patchfile"
-}
-
-function getSuSFS(){
-	echo "[💠] Getting SuSFS"
-	cd "$KERNEL_DIR/../"
-	rm -rf susfs4ksu
-	git clone --depth=1 https://gitlab.com/simonpunk/susfs4ksu.git -b gki-android14-6.1 susfs4ksu
-	cd "$CURRENT_DIR"
-	cp "$KERNEL_DIR/../susfs4ksu/kernel_patches/50_add_susfs_in_gki-android14-6.1.patch" "$KERNEL_DIR/"
-	if [ "$ENABLE_KSU" = true ]; then
-		cp "$KERNEL_DIR/../susfs4ksu/kernel_patches/KernelSU/10_enable_susfs_for_ksu.patch" "$KERNEL_DIR/KernelSU/"
-	fi
-	cp -r "$KERNEL_DIR/../susfs4ksu/kernel_patches/fs/"* "$KERNEL_DIR/fs/"
-	cp -r "$KERNEL_DIR/../susfs4ksu/kernel_patches/include/linux/"* "$KERNEL_DIR/include/linux/"
-
-	cd "$KERNEL_DIR"
-	echo "[💠] Adapting SuSFS patch to Samsung kernel source"
-	adaptPatchToSource 50_add_susfs_in_gki-android14-6.1.patch
-	echo "[💠] Patching Kernel"
-	patch -p1 --fuzz=3 < 50_add_susfs_in_gki-android14-6.1.patch
-
-	if [ "$ENABLE_KSU" = true ]; then
-		grep -q '<linux/stat.h>' include/linux/susfs.h || sed -i '/#include <linux\/susfs_def.h>/a #include <linux/stat.h>' include/linux/susfs.h
-		cd KernelSU/
-		echo "[💠] Patching KernelSU"
-		patch -p1 --fuzz=3 < 10_enable_susfs_for_ksu.patch
-	fi
-
-	cd "$CURRENT_DIR"
-	echo "[✅] Done."
+# SUSFS is fully integrated in the pinned kernel source repository.
+# This flag only controls the build configuration marker; never download or
+# apply SUSFS patches during setup/build.
+function verifyIntegratedSuSFS(){
+	for file in fs/susfs.c include/linux/susfs.h include/linux/susfs_def.h; do
+		test -s "$KERNEL_DIR/$file" || { echo "[❌] Missing integrated SUSFS source: $file"; exit 1; }
+	done
+	grep -q 'CONFIG_KSU_SUSFS' "$KERNEL_DIR/KernelSU/kernel/Kconfig" || exit 1
+	echo "[✅] SUSFS source already integrated in kernel repository."
 }
 
 function getBBG(){
@@ -214,7 +155,7 @@ function getEverything(){
 	getSamsungKernel "$KERNELSU_BRANCH"
 	[ -d "$KERNELBUILD/AK3" ] || getAnyKernel
 	test -d "$KERNEL_DIR/KernelSU" || exit 1
-	test -f "$KERNEL_DIR/fs/susfs.c" || exit 1
+	verifyIntegratedSuSFS
 }
 
 while [[ $# -gt 0 ]]; do
