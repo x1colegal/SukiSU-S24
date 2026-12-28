@@ -413,7 +413,7 @@ jobs:
           rm -f kernelbuild/AK3/Manager.apk kernelbuild/AK3/Manager.sha256
           python3 - <<'PY'
           from pathlib import Path
-                              Path('kernelbuild/AK3/banner').write_text(r"""\\   /    .     _____    _____
+                                        Path('kernelbuild/AK3/banner').write_text(r"""\\   /    .     _____    _____
  \\ /     |    /         /     \\
   X      |   |         |       |
  / \\     |   |         |       |
