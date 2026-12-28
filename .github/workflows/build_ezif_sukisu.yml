@@ -413,7 +413,7 @@ jobs:
           rm -f kernelbuild/AK3/Manager.apk kernelbuild/AK3/Manager.sha256
           python3 - <<'PY'
           from pathlib import Path
-                    Path('kernelbuild/AK3/banner').write_text(r"""\\   /    .     _____    _____
+                              Path('kernelbuild/AK3/banner').write_text(r"""\\   /    .     _____    _____
  \\ /     |    /         /     \\
   X      |   |         |       |
  / \\     |   |         |       |
@@ -473,6 +473,8 @@ jobs:
           test ! -e boot.img
           test ! -e boot.img.tar
           test -s dist/Manager-arm64-uapi7-v2.apk
+          EXPECTED_CERT_HASH="$(sha256sum manager-cert.der | cut -d ' ' -f1)"
+          grep -Fx "KSU_EXPECTED_HASH := $EXPECTED_CERT_HASH" kernelbuild/common/KernelSU/kernel/kbuild-config/manager.mk
           if unzip -Z1 AK3-Kernel.zip | grep -Fx Manager.apk; then exit 1; fi
           unzip -l AK3-Kernel.zip | grep -E '[[:space:]]anykernel.sh$'
           unzip -l AK3-Kernel.zip | grep -E '[[:space:]]Image$'
