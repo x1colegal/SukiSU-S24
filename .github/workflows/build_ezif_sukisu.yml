@@ -426,7 +426,7 @@ jobs:
           rm -f kernelbuild/AK3/Manager.apk kernelbuild/AK3/Manager.sha256
           python3 - <<'PY'
           from pathlib import Path
-          Path('kernelbuild/AK3/banner').write_text("         __\n        /\\_\\\n __  __ \\/_/    ___     ___\n/\\ \\/'\\ /\\ \\  /'___\\  / __`\\\n\\/>  </ \\ \\ \\/\\ \\__/ /\\ \\L\\ \\\n /\\_/\\_\\ \\ \\_\\ \\____\\\\ \\____/\n \\//\\/_/  \\/_/\\/____/ \\/___/\n")
+          Path('kernelbuild/AK3/banner').write_text("         __\n        /\\_\\\n __  __ \\/_/    ___    ___\n/\\ \\/'\\ /\\ \\  /'___\\  / __`\\\n\\/>  </ \\ \\ \\/\\ \\__/ /\\ \\L\\ \\\n /\\_/\\_\\ \\ \\_\\ \\____\\\\ \\____/\n \\//\\/_/  \\/_/\\/____/ \\/___/\n")
           p = Path("kernelbuild/AK3/anykernel.sh")
           source = p.read_text()
           old_label = "kernel.string=KernelSU/SukiSU Kernel by dx4m @ xda-developers"
