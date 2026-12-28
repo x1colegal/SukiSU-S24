@@ -384,14 +384,27 @@ jobs:
           python3 - <<'PY'
           from pathlib import Path
           import hashlib
-          import re
+
           cert = Path('manager-cert.der').read_bytes()
           cert_hash = hashlib.sha256(cert).hexdigest()
           report = Path('manager-src/manager-dist/certificate.txt').read_text()
           assert f'certificate SHA-256 digest: {cert_hash}' in report
+
           p = Path('kernelbuild/common/KernelSU/kernel/kbuild-config/manager.mk')
-          source = p.read_text()
-          source, n_size = re.subn(r'(?m)^KSU_EXPECTED_SIZE := .+
+          lines = p.read_text().splitlines()
+          size_count = 0
+          hash_count = 0
+          for index, line in enumerate(lines):
+              if line.startswith('KSU_EXPECTED_SIZE := '):
+                  lines[index] = 'KSU_EXPECTED_SIZE := ' + hex(len(cert))
+                  size_count += 1
+              elif line.startswith('KSU_EXPECTED_HASH := '):
+                  lines[index] = 'KSU_EXPECTED_HASH := ' + cert_hash
+                  hash_count += 1
+          assert size_count == 1 and hash_count == 1, (size_count, hash_count)
+          p.write_text('\n'.join(lines) + '\n')
+          print(f'Kernel manager certificate bound: {cert_hash}, {len(cert)} bytes')
+          PY
 
       - name: Build SukiSU Nova
         uses: ./.github/actions/build_kernel
