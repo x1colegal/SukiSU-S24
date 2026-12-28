@@ -221,31 +221,6 @@ jobs:
           # Compile
           ''')
           path.write_text(script)
-          # Apply after source checkout, including cached source trees.
-          path = Path('build_kernel.sh')
-          script = path.read_text()
-          marker = '# EZIF diagnostic configuration'
-          assert script.count(marker) == 1
-          script = script.replace(marker, '''python3 - "${KERNEL_DIR}/net/netfilter/core.c" <<'NFTPY'
-          import sys
-          from pathlib import Path
-          p = Path(sys.argv[1])
-          s = p.read_text()
-          old = 'if (inserted || reg->priority > orig_ops[i]->priority) {'
-          new = """if (inserted || reg->priority > orig_ops[i]->priority ||
-                          (reg->priority == orig_ops[i]->priority &&
-                           reg->hook_ops_type != NF_HOOK_OP_NF_TABLES &&
-                           orig_ops[i]->hook_ops_type == NF_HOOK_OP_NF_TABLES)) {"""
-          if s.count(new) == 1:
-              pass
-          elif s.count(old) == 1:
-              p.write_text(s.replace(old, new))
-          else:
-              raise SystemExit('Unexpected Netfilter hook insertion implementation')
-          assert p.read_text().count(new) == 1
-          NFTPY
-          # EZIF diagnostic configuration''')
-          path.write_text(script)
           PY
           bash -n setup_buildchain.sh
           bash -n build_kernel.sh
