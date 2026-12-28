@@ -82,8 +82,11 @@ runs:
         - name: Build Kernel
           if: steps.kernel-cache.outputs.cache-hit != 'true'
           run: |
+            set -euo pipefail
             PATCHLEVEL="$(./setup_buildchain.sh --getSamsungPatchLevel)"
+            echo "PATCHLEVEL=$PATCHLEVEL" >> "$GITHUB_ENV"
             ./build_kernel.sh --disable-samsung-protection --version "-android14-11-${PATCHLEVEL}-x1colegal"
+            grep -Fx "CONFIG_LOCALVERSION=\"-android14-11-${PATCHLEVEL}-x1colegal\"" out/.config
             test -s out/arch/arm64/boot/Image
             mkdir -p kernelbuild/AK3
             cp out/arch/arm64/boot/Image kernelbuild/AK3/Image
