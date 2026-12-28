@@ -15,7 +15,7 @@ BUILD="${KERNELBUILD}/build"
 
 KERNEL_DIR="${KERNELBUILD}/common"
 
-KERNELSU_BRANCH="main"
+KERNELSU_BRANCH="ezif"
 
 YELLOW='\033[1;33m'
 NC='\033[0m' # No Color
@@ -27,8 +27,8 @@ GETTAGVERSION=false
 GETKERNELVERSION=false
 SAMSUNG_PATCH_LEVEL=false
 ENABLE_SUSFS=true
-ENABLE_SUKI=false
-ENABLE_KSU=true
+ENABLE_SUKI=true
+ENABLE_KSU=false
 ENABLE_KSU_NEXT=false
 CLEAN_KERNEL=false
 PRINTHELP=false
@@ -48,7 +48,7 @@ function getAOSPBuildtools() {
 function getSamsungKernel() {
 	echo "[💠] Getting Samsung kernel for S24 (Exynos) from github"
 	cd "$KERNELBUILD"
-	git clone https://github.com/dx4m/android-kernel-samsung-e1s.git -b "$1" common
+	git clone https://github.com/x1colegal/SukiSU-S24-Kernel.git -b "$1" common
 	cd "$CURRENT_DIR"
 	echo "[✅] Done."
 }
@@ -212,28 +212,9 @@ function getBBG(){
 
 function getEverything(){
 	getSamsungKernel "$KERNELSU_BRANCH"
-	getAnyKernel
-
-	if [ "$ENABLE_SUKI" = true ]; then
-		getSukiSU
-	fi
-
-	if [ "$ENABLE_KSU" = true ]; then
-		getKernelSU
-	fi
-
-	if [ "$ENABLE_KSU_NEXT" = true ]; then
-		getKernelSUNext
-	fi
-
-	if [ "$ENABLE_SUSFS" = true ]; then
-		getSuSFS
-	fi
-
-	if [ "$ENABLE_BBG" = true ]; then
-		getBBG
-	fi
-
+	[ -d "$KERNELBUILD/AK3" ] || getAnyKernel
+	test -d "$KERNEL_DIR/KernelSU" || exit 1
+	test -f "$KERNEL_DIR/fs/susfs.c" || exit 1
 }
 
 while [[ $# -gt 0 ]]; do
@@ -443,6 +424,8 @@ else
 		removeAOSPBuildchain
 	fi
 fi
+
+[ -d "$KERNELBUILD/AK3" ] || getAnyKernel
 
 # Always update state files so build_kernel.sh picks up the current configuration
 [ "$ENABLE_SUKI" = true ]  && touch "$KERNELBUILD/.config_suki"  || rm -f "$KERNELBUILD/.config_suki"
