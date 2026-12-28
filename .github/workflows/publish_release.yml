@@ -1,0 +1,56 @@
+name: Publish SukiSU S24 release
+
+on:
+  push:
+    paths:
+      - '.github/workflows/publish_release.yml'
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download verified Build 66 artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: SM-S921B-EZIF-SukiSU-Nova
+          path: ${{ runner.temp }}/artifact
+          repository: x1colegal/kernel-buildscript-e1s
+          run-id: 52225909672
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Prepare release assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "${RUNNER_TEMP}/release"
+          test -s "${RUNNER_TEMP}/artifact/AK3-Kernel.zip"
+          test -s "${RUNNER_TEMP}/artifact/Manager.apk"
+          test -s "${RUNNER_TEMP}/artifact/SHA256SUMS.txt"
+          cp "${RUNNER_TEMP}/artifact/AK3-Kernel.zip" "${RUNNER_TEMP}/release/AK3-Kernel.zip"
+          cp "${RUNNER_TEMP}/artifact/Manager.apk" "${RUNNER_TEMP}/release/Manager.apk"
+          cp "${RUNNER_TEMP}/artifact/SHA256SUMS.txt" "${RUNNER_TEMP}/release/SHA256SUMS.txt"
+          cd "${RUNNER_TEMP}/release"
+          sha256sum -c SHA256SUMS.txt
+          echo "RELEASE_DIR=${RUNNER_TEMP}/release" >> "$GITHUB_ENV"
+
+      - name: Create GitHub Release and upload assets
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          TAG="build-66"
+          NOTES="SukiSU S24 — Samsung Galaxy S24 Exynos (SM-S921B / e1s), EZIF kernel build #66.
+
+          Includes the AnyKernel3 kernel package and the matching ARM64 SukiSU Nova Manager (UAPI 7).
+
+          Install only on a compatible SM-S921B EZIF setup. Keep a known-good recovery and backups before flashing."
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$RELEASE_DIR/AK3-Kernel.zip" "$RELEASE_DIR/Manager.apk" "$RELEASE_DIR/SHA256SUMS.txt" --clobber
+          else
+            gh release create "$TAG" "$RELEASE_DIR/AK3-Kernel.zip" "$RELEASE_DIR/Manager.apk" "$RELEASE_DIR/SHA256SUMS.txt" --title "SukiSU S24 — Build #66" --notes "$NOTES"
+          fi
