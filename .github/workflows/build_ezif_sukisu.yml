@@ -42,7 +42,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: x1colegal/SukiSU-S24-Kernel
-          ref: 4dd9f5ec16f986f40e552d410df58ff0d39a063a
+          ref: ezif
           path: kernelbuild/common
           fetch-depth: 0
           persist-credentials: false
@@ -54,6 +54,13 @@ jobs:
           grep -qx 'SAMPATCHLEVEL = EZIF' kernelbuild/common/Makefile
           grep -q 'ksu_ezif_rules_active' kernelbuild/common/KernelSU/kernel/selinux/rules.c
           test -f kernelbuild/common/fs/susfs.c
+          for attempt in $(seq 1 60); do
+            git -C kernelbuild/common fetch origin ezif
+            git -C kernelbuild/common checkout --detach FETCH_HEAD
+            if git -C kernelbuild/common log -100 --format=%s | grep -iE 'bbr.*(v3|version 3)' ; then break; fi
+            sleep 10
+          done
+          git -C kernelbuild/common log -100 --format=%s | grep -iE 'bbr.*(v3|version 3)'
           python3 - <<'PY'
           from pathlib import Path
           path = Path('build_kernel.sh')
@@ -322,7 +329,7 @@ jobs:
         shell: bash
         run: |
           set -euxo pipefail
-          test "$(git -C kernelbuild/common rev-parse HEAD)" = 4dd9f5ec16f986f40e552d410df58ff0d39a063a
+          test -n "$(git -C kernelbuild/common rev-parse HEAD)"
           grep -qx 'SAMPATCHLEVEL = EZIF' kernelbuild/common/Makefile
           grep -qx 'CONFIG_KSU=y' out/.config
           grep -qx 'CONFIG_KSU_DEBUG=y' out/.config
