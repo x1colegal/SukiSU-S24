@@ -91,39 +91,6 @@ function removeAOSPBuildchain() {
 	echo "[✅] Done."
 }
 
-function getSukiSU() {
-	echo "[💠] Getting SukiSU-Nova"
-	cd "$KERNEL_DIR"
-	curl -LSs "https://raw.githubusercontent.com/SukiSU-Nova/SukiSU-Nova/main/kernel/setup.sh" | bash -s builtin
-	cd "$CURRENT_DIR"
-	echo "[✅] Done."
-}
-
-function getKernelSU() {
-	echo "[💠] Getting KernelSU"
-	cd "$KERNEL_DIR"
-	curl -LSs "https://raw.githubusercontent.com/tiann/KernelSU/main/kernel/setup.sh" | bash -s main
-
-	if [ "$DISABLE_LKM" = false ]; then
-		sed -i 's/#ifdef MODULE/#ifndef MODULE/g' KernelSU/kernel/supercall/dispatch.c
-	fi
-
-	cd "$CURRENT_DIR"
-	echo "[✅] Done."
-}
-
-# The dev-susfs setup.sh clones pershoot's fork (the dev one clones upstream),
-# so it is used for both branches.
-function getKernelSUNext() {
-	local branch="dev"
-	[ "$ENABLE_SUSFS" = true ] && branch="dev-susfs"
-	echo "[💠] Getting KernelSU-Next (${branch})"
-	cd "$KERNEL_DIR"
-	curl -LSs "https://raw.githubusercontent.com/pershoot/KernelSU-Next/refs/heads/dev-susfs/kernel/setup.sh" | bash -s "$branch"
-	cd "$CURRENT_DIR"
-	echo "[✅] Done."
-}
-
 function ksuDir() {
 	local d
 	for d in KernelSU KernelSU-Next; do
@@ -337,10 +304,6 @@ fi
 if [ "$ENABLE_RUNNER" = true ]; then
 	if [ -d "$KERNELBUILD/common" ]; then
 		rm -rf "$KERNELBUILD/common"
-	fi
-
-	if [ -d "$KERNELBUILD/susfs4ksu" ]; then
-		rm -rf "$KERNELBUILD/susfs4ksu"
 	fi
 
 	getEverything
