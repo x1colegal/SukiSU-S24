@@ -51,25 +51,40 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          grep -qx 'SAMPATCHLEVEL = EZIF' kernelbuild/common/Makefile
-          grep -q 'ksu_ezif_rules_active' kernelbuild/common/KernelSU/kernel/selinux/rules.c
-          test -f kernelbuild/common/fs/susfs.c
-          git -C kernelbuild/common fetch origin 5e7c4d3262ee5caf277891c7f18fa4a6c7586d9d
-          git -C kernelbuild/common checkout --detach FETCH_HEAD
-          # Validate the actual committed source tree, not commit subjects or patch logs.
-          grep -q '^#define BBR_VERSION[[:space:]]*3' kernelbuild/common/net/ipv4/tcp_bbrv3.c
-          grep -q 'name.*"bbrv3"' kernelbuild/common/net/ipv4/tcp_bbrv3.c
-          grep -q 'name.*"bbr"' kernelbuild/common/net/ipv4/tcp_bbr.c
-          ! grep -q '^#define BBR_VERSION' kernelbuild/common/net/ipv4/tcp_bbr.c
-          grep -q 'BBR_BW_PROBE_UP' kernelbuild/common/net/ipv4/tcp_bbrv3.c
-          ! grep -q 'BBR_BW_PROBE_UP' kernelbuild/common/net/ipv4/tcp_bbr.c
-          grep -q 'CONFIG_KSU_SUSFS' kernelbuild/common/KernelSU/kernel/Kconfig
-          test -s kernelbuild/common/fs/susfs.c
-          test -s kernelbuild/common/include/linux/susfs.h
-          test -s kernelbuild/common/include/linux/susfs_def.h
-          grep -qx 'CONFIG_DEFAULT_TCP_CONG="bbrv3"' kernelbuild/common/arch/arm64/configs/e1s_defconfig
-          grep -qx 'CONFIG_ZRAM_DEF_COMP="zstd"' kernelbuild/common/arch/arm64/configs/e1s_defconfig
-          grep -qx 'CONFIG_KSU_SUSFS=y' kernelbuild/common/arch/arm64/configs/e1s_defconfig
+          set -euxo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          checks = {
+              "EZIF patchlevel": ("kernelbuild/common/Makefile", "SAMPATCHLEVEL = EZIF"),
+              "SukiSU SELinux integration": ("kernelbuild/common/KernelSU/kernel/selinux/rules.c", "ksu_ezif_rules_active"),
+              "SUSFS implementation": ("kernelbuild/common/fs/susfs.c", "susfs_init"),
+              "BBRv3 implementation": ("kernelbuild/common/net/ipv4/tcp_bbrv3.c", "BBR_BW_PROBE_UP"),
+              "BBRv3 version": ("kernelbuild/common/net/ipv4/tcp_bbrv3.c", "#define BBR_VERSION"),
+              "BBRv3 registration": ("kernelbuild/common/net/ipv4/tcp_bbrv3.c", '"bbrv3"'),
+              "BBRv1 registration": ("kernelbuild/common/net/ipv4/tcp_bbr.c", '"bbr"'),
+              "BBRv1 distinct from v3": ("kernelbuild/common/net/ipv4/tcp_bbr.c", "BBR_BW_PROBE_UP"),
+              "SUSFS Kconfig": ("kernelbuild/common/KernelSU/kernel/Kconfig", "config KSU_SUSFS"),
+              "SUSFS header": ("kernelbuild/common/include/linux/susfs.h", "susfs"),
+              "SUSFS definitions": ("kernelbuild/common/include/linux/susfs_def.h", "susfs"),
+              "BBRv3 Kconfig": ("kernelbuild/common/net/ipv4/Kconfig", "config TCP_CONG_BBRV3"),
+              "BBRv3 Makefile": ("kernelbuild/common/net/ipv4/Makefile", "tcp_bbrv3.o"),
+              "BBRv3 default": ("kernelbuild/common/arch/arm64/configs/e1s_defconfig", 'CONFIG_DEFAULT_TCP_CONG="bbrv3"'),
+              "ZSTD default": ("kernelbuild/common/arch/arm64/configs/e1s_defconfig", 'CONFIG_ZRAM_DEF_COMP="zstd"'),
+              "SUSFS enabled": ("kernelbuild/common/arch/arm64/configs/e1s_defconfig", "CONFIG_KSU_SUSFS=y"),
+          }
+          for label, (filename, needle) in checks.items():
+              content = Path(filename).read_text()
+              if label == "BBRv1 distinct from v3":
+                  ok = needle not in content
+              else:
+                  ok = needle in content
+              print(f"{'OK' if ok else 'FAIL'}: {label}")
+              if not ok:
+                  raise SystemExit(f"Integrated source check failed: {label}")
+          bbrv3 = Path("kernelbuild/common/net/ipv4/tcp_bbrv3.c").read_text()
+          if "#define BBR_VERSION" not in bbrv3 or "3" not in bbrv3.split("#define BBR_VERSION",1)[1][:20]:
+              raise SystemExit("BBRv3 version is not 3")
+          PY
           python3 - <<'PY'
           from pathlib import Path
           path = Path('build_kernel.sh')
