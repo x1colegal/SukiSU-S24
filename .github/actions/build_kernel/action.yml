@@ -57,7 +57,8 @@ runs:
             {
               printf '%s\n' 'samsung-source=dbb1ce47f0ea615acb2a8e70555c5347206016c6'
               printf '%s\n' "root=$ROOT" "susfs=$ENABLE_SUSFS" "bbg=$ENABLE_BBG"
-              sha256sum build_kernel.sh setup_buildchain.sh
+              sha256sum build_kernel.sh setup_buildchain.sh .github/actions/build_kernel/action.yml
+              sha256sum kernelbuild/common/KernelSU/kernel/kbuild-config/manager.mk
               git -C kernelbuild/common rev-parse HEAD
               git -C kernelbuild/common/KernelSU rev-parse HEAD
               git -C kernelbuild/common diff --binary
@@ -81,7 +82,8 @@ runs:
         - name: Build Kernel
           if: steps.kernel-cache.outputs.cache-hit != 'true'
           run: |
-            ./build_kernel.sh --disable-samsung-protection
+            PATCHLEVEL="$(./setup_buildchain.sh --getSamsungPatchLevel)"
+            ./build_kernel.sh --disable-samsung-protection --version "-android14-11-${PATCHLEVEL}-x1colegal"
             test -s out/arch/arm64/boot/Image
             mkdir -p kernelbuild/AK3
             cp out/arch/arm64/boot/Image kernelbuild/AK3/Image
