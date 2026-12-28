@@ -38,166 +38,31 @@ jobs:
           restore-keys: |
             ezif-ccache-v1-${{ runner.os }}-${{ runner.arch }}-
 
-      - name: Restore Samsung kernel source cache
-        uses: actions/cache@v4
+      - name: Checkout integrated EZIF kernel
+        uses: actions/checkout@v4
         with:
+          repository: x1colegal/SukiSU-S24-Kernel
+          ref: 8c2c70f2ef8c811ce59f7198301bcc3395817daf
           path: kernelbuild/common
-          key: ezif-samsung-src-v2-dbb1ce47f0ea615acb2a8e70555c5347206016c6
+          fetch-depth: 0
+          persist-credentials: false
 
-      - name: Pin Samsung kernel source to EZIF and enable ccache
+      - name: Prepare imported kernel and preserve build configuration
         shell: bash
         run: |
-          cat > .ezif-selinux-fix.py <<'PYFIX'
-          from pathlib import Path
-          import re
-
-          root = Path('kernelbuild/common/KernelSU/kernel')
-          rules = root / 'selinux/rules.c'
-          sepolicy = root / 'selinux/sepolicy.c'
-          header = root / 'selinux/selinux.h'
-          runtime = root / 'runtime/ksud.c'
-          if not runtime.is_file():
-              runtime = root / 'runtime/ksud_integration.c'
-
-
-          def replace_once(path, old, new):
-              source = path.read_text()
-              if source.count(old) != 1:
-                  raise SystemExit(f'{path}: expected one occurrence of {old!r}')
-              path.write_text(source.replace(old, new, 1))
-
-
-          assert 'KSU_PACKAGE_NAME := com.sukisu.nova' in (root / 'kbuild-config/manager.mk').read_text()
-          replace_once(rules, '#define ALL NULL', '''#define ALL NULL
-
-          #include <linux/workqueue.h>
-          #include <linux/jiffies.h>
-          static bool ksu_ezif_rules_applied;
-          static void ksu_ezif_retry_policy_work(struct work_struct *work);
-          static DECLARE_DELAYED_WORK(ksu_ezif_retry_work, ksu_ezif_retry_policy_work);
-
-          bool ksu_ezif_rules_active(void)
-          {
-              return READ_ONCE(ksu_ezif_rules_applied);
-          }
-          ''')
-          source = rules.read_text()
-          start = source.index('void apply_kernelsu_rules(void)')
-          stop = source.index('#define KSU_SEPOLICY_MAX_BATCH_SIZE', start)
-          body = source[start:stop]
-          assignment = re.compile(r'(?m)^([ \t]*)old_pol\s*=\s*rcu_dereference_protected\(\s*selinux_state\.policy\s*,\s*lockdep_is_held\(&selinux_state\.policy_mutex\)\s*\);')
-
-          def guard_policy(match):
-              indent = match.group(1)
-              return match.group() + '\n' + '\n'.join(indent + line for line in (
-                  'if (READ_ONCE(ksu_ezif_rules_applied))',
-                  '    goto out_unlock;',
-                  'if (unlikely(!old_pol)) {',
-                  r'    pr_warn_ratelimited("EZIF: SELinux policy not yet loaded; deferring KernelSU rules\n");',
-                  '    schedule_delayed_work(&ksu_ezif_retry_work, msecs_to_jiffies(250));',
-                  '    goto out_unlock;',
-                  '}',
-              ))
-
-          body, guards = assignment.subn(guard_policy, body)
-          body, applied = re.subn(r'(?m)^([ \t]*)reset_avc_cache\(pol->latest_granting\);',
-                                 r'\g<0>\n\1WRITE_ONCE(ksu_ezif_rules_applied, true);', body)
-          if guards != 1 or applied != 1:
-              raise SystemExit(f'{rules}: expected one policy assignment and publication, found {guards}/{applied}')
-          rules.write_text(source[:start] + body + source[stop:])
-          replace_once(rules, '#define KSU_SEPOLICY_MAX_BATCH_SIZE', r'''static void ksu_ezif_retry_policy_work(struct work_struct *work)
-          {
-              static unsigned int attempts;
-
-              if (ksu_ezif_rules_active())
-                  return;
-
-              /* Wait for initial publication before calling the rule installer. */
-              if (rcu_access_pointer(selinux_state.policy))
-                  apply_kernelsu_rules();
-              if (ksu_ezif_rules_active()) {
-                  cache_sid();
-                  setup_ksu_cred();
-                  pr_info("EZIF: deferred KernelSU rules successfully applied\n");
-              } else if (++attempts < 240) {
-                  schedule_delayed_work(&ksu_ezif_retry_work, msecs_to_jiffies(250));
-              } else {
-                  pr_err("EZIF: SELinux rules unavailable after retries\n");
-              }
-          }
-
-          #define KSU_SEPOLICY_MAX_BATCH_SIZE''')
-          source = sepolicy.read_text()
-          function = re.search(r'(?m)^struct selinux_policy\s*\*\s*ksu_dup_sepolicy\s*\(\s*struct selinux_policy\s*\*\s*old_pol\s*\)\s*\{', source)
-          if not function:
-              raise SystemExit(f'{sepolicy}: missing ksu_dup_sepolicy definition')
-          close = re.search(r'(?m)^\}', source[function.end():])
-          if not close:
-              raise SystemExit(f'{sepolicy}: missing end of ksu_dup_sepolicy')
-          end = function.end() + close.end()
-          implementation = 'static ' + source[function.start():end].replace('ksu_dup_sepolicy', 'ksu_ezif_dup_loaded_policy', 1)
-          wrapper = '''
-          
-          struct selinux_policy *ksu_dup_sepolicy(struct selinux_policy *old_pol)
-          {
-              if (unlikely(!old_pol))
-                  return ERR_PTR(-ENOENT);
-              return ksu_ezif_dup_loaded_policy(old_pol);
-          }'''
-          sepolicy.write_text(source[:function.start()] + implementation + wrapper + source[end:])
-          source = header.read_text()
-          if not re.search(r'\bbool\s+ksu_ezif_rules_active\s*\(', source):
-              source = re.sub(r'(?m)^#define\s+__KSU_H_SELINUX\s*$', r'\g<0>\n\nbool ksu_ezif_rules_active(void);', source, count=1)
-              if 'bool ksu_ezif_rules_active(void);' not in source:
-                  raise SystemExit(f'{header}: missing header guard')
-              header.write_text(source)
-
-          pattern = re.compile(r'(?m)^([ \t]*)apply_kernelsu_rules\s*\(\s*\)\s*;[ \t]*\n[ \t]*cache_sid\s*\(\s*\)\s*;[ \t]*\n[ \t]*setup_ksu_cred\s*\(\s*\)\s*;')
-
-          def gate_credentials(match):
-              indent = match.group(1)
-              return '\n'.join(indent + line for line in (
-                  'apply_kernelsu_rules();',
-                  'if (ksu_ezif_rules_active()) {',
-                  '    cache_sid();',
-                  '    setup_ksu_cred();',
-                  '}',
-              ))
-
-          count = 0
-          for candidate in (root / 'runtime').rglob('*.c'):
-              updated, matches = pattern.subn(gate_credentials, candidate.read_text())
-              if matches:
-                  candidate.write_text(updated)
-                  count += matches
-          if not count:
-              raise SystemExit('No KernelSU startup sequence found')
-          print(f'EZIF SELinux hotfix applied to {count} startup paths')
-          PYFIX
+          set -euo pipefail
+          grep -qx 'SAMPATCHLEVEL = EZIF' kernelbuild/common/Makefile
+          grep -q 'ksu_ezif_rules_active' kernelbuild/common/KernelSU/kernel/selinux/rules.c
+          # SUSFS is not yet included in the imported tree.
+          sed '/^while \[\[/,$d' setup_buildchain.sh > .ezif-setup-functions.sh
+          bash -c 'source ./.ezif-setup-functions.sh; ENABLE_KSU=false; getSuSFS'
+          rm .ezif-setup-functions.sh
           python3 - <<'PY'
           from pathlib import Path
           path = Path('setup_buildchain.sh')
           script = path.read_text()
-          clone = 'git clone https://github.com/dx4m/android-kernel-samsung-e1s.git -b "$1" common'
-          if script.count(clone) != 1:
-              raise SystemExit('Expected one Samsung source checkout')
-          cached_checkout = '''if [ -d common/.git ]; then
-          \tgit -C common reset --hard dbb1ce47f0ea615acb2a8e70555c5347206016c6 || exit 1
-          \tgit -C common clean -ffdx || exit 1
-          else
-          \tgit clone https://github.com/dx4m/android-kernel-samsung-e1s.git -b "$1" common || exit 1
-          \tgit -C common checkout --detach dbb1ce47f0ea615acb2a8e70555c5347206016c6 || exit 1
-          fi
-          \tgrep -qx "SAMPATCHLEVEL = EZIF" common/Makefile || exit 1'''
-          script = script.replace(clone, cached_checkout)
-          marker = '\tgetEverything\n'
-          if script.count(marker) != 2:
-              raise SystemExit('Unexpected setup entry points')
-          script = script.replace(marker, marker + '\tpython3 "$CURRENT_DIR/.ezif-selinux-fix.py" || exit 1\n')
-          # Reuse cached Samsung/SukiSU source without --cleanKernel; AK3 is cached separately.
           marker = 'fi\n\n# Always update state files so build_kernel.sh picks up the current configuration'
-          if script.count(marker) != 1:
-              raise SystemExit('Unexpected setup state-file boundary')
+          assert script.count(marker) == 1
           script = script.replace(marker, 'fi\n\n[ -d "$KERNELBUILD/AK3" ] || getAnyKernel\n\n# Always update state files so build_kernel.sh picks up the current configuration')
           path.write_text(script)
           path = Path('build_kernel.sh')
@@ -468,8 +333,7 @@ jobs:
         shell: bash
         run: |
           mkdir -p diagnostics
-          git -C kernelbuild/common/KernelSU rev-parse HEAD > diagnostics/sukisu-revision.txt || true
-          git -C kernelbuild/common/KernelSU remote -v >> diagnostics/sukisu-revision.txt || true
+          cp kernelbuild/common/SukiSU-revision.txt diagnostics/sukisu-revision.txt
           cp out/.config diagnostics/kernel.config || true
           cp out/Module.symvers diagnostics/Module.symvers || true
           cp -r kernelbuild/common/KernelSU/kernel diagnostics/sukisu-kernel || true
@@ -485,7 +349,7 @@ jobs:
         shell: bash
         run: |
           set -euxo pipefail
-          test "$(git -C kernelbuild/common rev-parse HEAD)" = dbb1ce47f0ea615acb2a8e70555c5347206016c6
+          test "$(git -C kernelbuild/common rev-parse HEAD)" = 8c2c70f2ef8c811ce59f7198301bcc3395817daf
           grep -qx 'SAMPATCHLEVEL = EZIF' kernelbuild/common/Makefile
           grep -qx 'CONFIG_KSU=y' out/.config
           grep -qx 'CONFIG_KSU_DEBUG=y' out/.config
