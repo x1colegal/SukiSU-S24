@@ -1,5 +1,5 @@
 name: Build SukiSU Nova for EZIF
-# Build: fingerprint the actual Manager signer, force EZIF localversion, and package AK3 + Manager.
+# Build: compile the fully integrated EZIF source tree (SUSFS, ZSTD, BBRv1 + BBRv3).
 
 on:
   workflow_dispatch:
