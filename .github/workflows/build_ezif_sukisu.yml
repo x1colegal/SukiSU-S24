@@ -54,12 +54,15 @@ jobs:
           grep -qx 'SAMPATCHLEVEL = EZIF' kernelbuild/common/Makefile
           grep -q 'ksu_ezif_rules_active' kernelbuild/common/KernelSU/kernel/selinux/rules.c
           test -f kernelbuild/common/fs/susfs.c
-          git -C kernelbuild/common fetch origin daf38fa68f5c576ed6ab81f747ddd6913da4852f
+          git -C kernelbuild/common fetch origin 5e7c4d3262ee5caf277891c7f18fa4a6c7586d9d
           git -C kernelbuild/common checkout --detach FETCH_HEAD
           # Validate the actual committed source tree, not commit subjects or patch logs.
           grep -q '^#define BBR_VERSION[[:space:]]*3' kernelbuild/common/net/ipv4/tcp_bbrv3.c
-          grep -q '\\.name[[:space:]]*= "bbrv3"' kernelbuild/common/net/ipv4/tcp_bbrv3.c
-          grep -q '\\.name[[:space:]]*= "bbr"' kernelbuild/common/net/ipv4/tcp_bbr.c
+          grep -q 'name.*"bbrv3"' kernelbuild/common/net/ipv4/tcp_bbrv3.c
+          grep -q 'name.*"bbr"' kernelbuild/common/net/ipv4/tcp_bbr.c
+          ! grep -q '^#define BBR_VERSION' kernelbuild/common/net/ipv4/tcp_bbr.c
+          grep -q 'BBR_BW_PROBE_UP' kernelbuild/common/net/ipv4/tcp_bbrv3.c
+          ! grep -q 'BBR_BW_PROBE_UP' kernelbuild/common/net/ipv4/tcp_bbr.c
           grep -q 'CONFIG_KSU_SUSFS' kernelbuild/common/KernelSU/kernel/Kconfig
           test -s kernelbuild/common/fs/susfs.c
           test -s kernelbuild/common/include/linux/susfs.h
