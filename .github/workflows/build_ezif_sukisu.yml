@@ -1,5 +1,5 @@
 name: Build SukiSU Nova for EZIF
-# Build: validate fingerprint-based kernel artifact cache.
+# Build: EZIF with persistent Manager signing and manual APK installation.
 
 on:
   workflow_dispatch:
