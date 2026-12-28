@@ -213,10 +213,13 @@ jobs:
               raise SystemExit('Expected one Kbuild entry point')
           script = script.replace(marker, '''# EZIF diagnostic configuration
           "${KERNEL_DIR}/scripts/config" --file "${CONFIG_FILE}" -e KSU_DEBUG -d MODULE_SIG_PROTECT
-          "${KERNEL_DIR}/scripts/config" --file "${CONFIG_FILE}" -e TCP_CONG_ADVANCED -e TCP_CONG_BBR -e NET_SCH_FQ -e DEFAULT_BBR --set-str DEFAULT_TCP_CONG bbr -e NETFILTER -e NETFILTER_ADVANCED -e NF_CONNTRACK -e NF_NAT -d NF_TABLES -e IP6_NF_IPTABLES -e IP6_NF_NAT -e IP6_NF_TARGET_MASQUERADE
+          "${KERNEL_DIR}/scripts/config" --file "${CONFIG_FILE}" -e TCP_CONG_ADVANCED -e TCP_CONG_BBR -e NET_SCH_FQ -e DEFAULT_BBR --set-str DEFAULT_TCP_CONG bbr -e NETFILTER -e NETFILTER_ADVANCED -e NF_CONNTRACK -e NF_NAT -d NF_TABLES -e IP6_NF_IPTABLES -e IP6_NF_NAT -e IP6_NF_TARGET_MASQUERADE -m ZRAM -m ZSMALLOC -e CRYPTO_LZ4HC
           make -C "${KERNEL_DIR}" O="${OUTPUT_DIR}" "${ARGS[@]}" olddefconfig || exit 1
           grep -qx 'CONFIG_KSU_DEBUG=y' "${CONFIG_FILE}" || exit 1
-          for option in TCP_CONG_ADVANCED TCP_CONG_BBR NET_SCH_FQ DEFAULT_BBR NETFILTER NETFILTER_ADVANCED NF_CONNTRACK NF_NAT IP6_NF_IPTABLES IP6_NF_NAT IP6_NF_TARGET_MASQUERADE; do grep -qx "CONFIG_$option=y" "${CONFIG_FILE}" || { echo "Missing CONFIG_$option"; exit 1; }; done
+          for option in ZRAM_DEF_COMP_LZORLE CRYPTO_LZO CRYPTO_LZ4 CRYPTO_ZSTD CRYPTO_LZ4HC TCP_CONG_ADVANCED TCP_CONG_BBR NET_SCH_FQ DEFAULT_BBR NETFILTER NETFILTER_ADVANCED NF_CONNTRACK NF_NAT IP6_NF_IPTABLES IP6_NF_NAT IP6_NF_TARGET_MASQUERADE; do grep -qx "CONFIG_$option=y" "${CONFIG_FILE}" || { echo "Missing CONFIG_$option"; exit 1; }; done
+          grep -qx 'CONFIG_ZRAM=m' "${CONFIG_FILE}" || exit 1
+          grep -qx 'CONFIG_ZSMALLOC=m' "${CONFIG_FILE}" || exit 1
+          grep -qx 'CONFIG_ZRAM_DEF_COMP="lzo-rle"' "${CONFIG_FILE}" || exit 1
           grep -qx '# CONFIG_NF_TABLES is not set' "${CONFIG_FILE}" || exit 1
           grep -qx 'CONFIG_DEFAULT_TCP_CONG="bbr"' "${CONFIG_FILE}" || exit 1
           # Compile
