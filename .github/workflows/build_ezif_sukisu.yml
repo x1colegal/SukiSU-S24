@@ -42,7 +42,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: x1colegal/SukiSU-S24-Kernel
-          ref: 8c2c70f2ef8c811ce59f7198301bcc3395817daf
+          ref: 4dd9f5ec16f986f40e552d410df58ff0d39a063a
           path: kernelbuild/common
           fetch-depth: 0
           persist-credentials: false
@@ -53,18 +53,9 @@ jobs:
           set -euo pipefail
           grep -qx 'SAMPATCHLEVEL = EZIF' kernelbuild/common/Makefile
           grep -q 'ksu_ezif_rules_active' kernelbuild/common/KernelSU/kernel/selinux/rules.c
-          # SUSFS is not yet included in the imported tree.
-          sed '/^while \[\[/,$d' setup_buildchain.sh > .ezif-setup-functions.sh
-          bash -c 'source ./.ezif-setup-functions.sh; ENABLE_KSU=false; getSuSFS'
-          rm .ezif-setup-functions.sh
+          test -f kernelbuild/common/fs/susfs.c
           python3 - <<'PY'
           from pathlib import Path
-          path = Path('setup_buildchain.sh')
-          script = path.read_text()
-          marker = 'fi\n\n# Always update state files so build_kernel.sh picks up the current configuration'
-          assert script.count(marker) == 1
-          script = script.replace(marker, 'fi\n\n[ -d "$KERNELBUILD/AK3" ] || getAnyKernel\n\n# Always update state files so build_kernel.sh picks up the current configuration')
-          path.write_text(script)
           path = Path('build_kernel.sh')
           script = path.read_text()
           original = 'ARGS="CC=clang LD=ld.lld ARCH=arm64 LLVM=1 LLVM_IAS=1"'
@@ -77,8 +68,6 @@ jobs:
           if script.count(marker) != 1:
               raise SystemExit('Expected one Kbuild entry point')
           script = script.replace(marker, '''# EZIF diagnostic configuration
-          "${KERNEL_DIR}/scripts/config" --file "${CONFIG_FILE}" -e KSU_DEBUG -d MODULE_SIG_PROTECT
-          "${KERNEL_DIR}/scripts/config" --file "${CONFIG_FILE}" -e TCP_CONG_ADVANCED -e TCP_CONG_BBR -e NET_SCH_FQ -e DEFAULT_BBR --set-str DEFAULT_TCP_CONG bbr -e NETFILTER -e NETFILTER_ADVANCED -e NF_CONNTRACK -e NF_NAT -d NF_TABLES -e IP6_NF_IPTABLES -e IP6_NF_NAT -e IP6_NF_TARGET_MASQUERADE -e ZRAM -e ZSMALLOC -e CRYPTO_LZ4HC -d ZRAM_DEF_COMP_LZORLE -e ZRAM_DEF_COMP_ZSTD
           make -C "${KERNEL_DIR}" O="${OUTPUT_DIR}" "${ARGS[@]}" olddefconfig || exit 1
           grep -qx 'CONFIG_KSU_DEBUG=y' "${CONFIG_FILE}" || exit 1
           for option in ZRAM_DEF_COMP_ZSTD CRYPTO_LZO CRYPTO_LZ4 CRYPTO_ZSTD CRYPTO_LZ4HC TCP_CONG_ADVANCED TCP_CONG_BBR NET_SCH_FQ DEFAULT_BBR NETFILTER NETFILTER_ADVANCED NF_CONNTRACK NF_NAT IP6_NF_IPTABLES IP6_NF_NAT IP6_NF_TARGET_MASQUERADE; do grep -qx "CONFIG_$option=y" "${CONFIG_FILE}" || { echo "Missing CONFIG_$option"; exit 1; }; done
@@ -98,8 +87,8 @@ jobs:
       - name: Checkout SukiSU Nova Manager source
         uses: actions/checkout@v4
         with:
-          repository: SukiSU-Nova/SukiSU-Nova
-          ref: 4d2be92086794b33afad813e7e032dab99a97623
+          repository: x1colegal/SukiSU-S24-Manager
+          ref: 882587bfc7dcdee53654cd87cc17897029c5ef92
           path: manager-src
           fetch-depth: 0
           submodules: recursive
@@ -111,24 +100,8 @@ jobs:
         run: |
           set -euo pipefail
           grep -E 'KERNEL_SU_UAPI_VERSION[[:space:]]*=[[:space:]]*7;' uapi/supercall.h
-          python3 - <<'PY'
-          from pathlib import Path
-          p = Path('manager/app/src/main/java/com/sukisu/nova/ui/UiMode.kt')
-          s = p.read_text()
-          assert s.count('val DEFAULT_VALUE = Material.value') == 1
-          assert s.count('staticCompositionLocalOf { UiMode.Material }') == 1
-          p.write_text(s.replace('val DEFAULT_VALUE = Material.value', 'val DEFAULT_VALUE = Miuix.value').replace('staticCompositionLocalOf { UiMode.Material }', 'staticCompositionLocalOf { UiMode.Miuix }'))
-          p = Path('manager/app/build.gradle.kts')
-          s = p.read_text()
-          old = 'abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64", "riscv64")'
-          assert s.count(old) == 1
-          p.write_text(s.replace(old, 'abiFilters += listOf("arm64-v8a")'))
-          p = Path('manager/build.gradle.kts')
-          s = p.read_text()
-          old = '    alias(libs.plugins.kotlin) apply false\n'
-          assert s.count(old) == 1
-          p.write_text(s.replace(old, ''))
-          PY
+          grep -F 'DEFAULT_VALUE = Miuix.value' manager/app/src/main/java/com/sukisu/nova/ui/UiMode.kt
+          grep -F 'abiFilters += listOf("arm64-v8a")' manager/app/build.gradle.kts
 
       - uses: actions/setup-java@v4
         with:
@@ -349,7 +322,7 @@ jobs:
         shell: bash
         run: |
           set -euxo pipefail
-          test "$(git -C kernelbuild/common rev-parse HEAD)" = 8c2c70f2ef8c811ce59f7198301bcc3395817daf
+          test "$(git -C kernelbuild/common rev-parse HEAD)" = 4dd9f5ec16f986f40e552d410df58ff0d39a063a
           grep -qx 'SAMPATCHLEVEL = EZIF' kernelbuild/common/Makefile
           grep -qx 'CONFIG_KSU=y' out/.config
           grep -qx 'CONFIG_KSU_DEBUG=y' out/.config
