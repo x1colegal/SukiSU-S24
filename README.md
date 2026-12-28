@@ -1,116 +1,71 @@
-# Samsung Galaxy S24 Exynos — kernel and SukiSU Nova builds
+# SukiSU S24
 
-[![EZIF kernel](https://github.com/x1colegal/kernel-buildscript-e1s/actions/workflows/build_ezif_sukisu.yml/badge.svg)](https://github.com/x1colegal/kernel-buildscript-e1s/actions/workflows/build_ezif_sukisu.yml)
-[![Manager](https://github.com/x1colegal/kernel-buildscript-e1s/actions/workflows/build_sukisu_manager.yml/badge.svg)](https://github.com/x1colegal/kernel-buildscript-e1s/actions/workflows/build_sukisu_manager.yml)
+Custom Linux kernel and SukiSU Nova builds for the **Samsung Galaxy S24 Exynos (SM-S921B, device codename `e1s`)**.
 
-Independent fork of [dx4m/kernel-buildscript-e1s](https://github.com/dx4m/kernel-buildscript-e1s), maintained by x1colegal for the Samsung Galaxy S24 Exynos (SM-S921B, e1s). This is not an official Samsung or SukiSU Nova project.
+This is an independent community project maintained by **x1colegal**. It is not affiliated with Samsung or the SukiSU Nova upstream project.
 
-## What this repository contains
+## Features
 
-- Original kernel build scripts inherited from dx4m.
-- A dedicated EZIF kernel workflow with SukiSU Nova built in.
-- An ARM64 Manager and ksud build targeting UAPI 7, integrated into the dedicated EZIF kernel workflow.
-- Build-time patches, source references, diagnostics and licensing information.
+- Samsung EZIF kernel source and device-specific build configuration.
+- SukiSU Nova integrated into the kernel.
+- Matching ARM64 SukiSU Manager and `ksud`, targeting UAPI 7.
+- SUSFS support.
+- BBR configured as the default TCP congestion control algorithm.
+- IPv6 NAT support through the legacy Netfilter/iptables stack.
+- ZRAM support with ZSTD configured as the kernel default compressor.
+- Miuix selected as the default interface in the Manager.
+- AnyKernel3 installer package for recovery-based installation.
+- Build diagnostics and SHA-256 checksums published with each build.
 
-The complete Samsung kernel and SukiSU Nova sources are fetched during builds, rather than duplicated in this repository.
+The Android/Samsung userspace may apply its own runtime settings. Kernel defaults do not guarantee that every setting remains selected after Android finishes booting.
 
-## Dedicated workflows
+## Downloads
 
-| Workflow | Purpose | Trigger |
-| --- | --- | --- |
-| [Build SukiSU Nova for EZIF](https://github.com/x1colegal/kernel-buildscript-e1s/actions/workflows/build_ezif_sukisu.yml) | SM-S921B EZIF kernel + ARM64 Manager | Manual or changes to the workflow |
-| [Build SukiSU Nova Manager (UAPI 7)](https://github.com/x1colegal/kernel-buildscript-e1s/actions/workflows/build_sukisu_manager.yml) | ARM64 userspace and debug APK | Manual or changes to its workflow |
+Stable packages are published in [GitHub Releases](https://github.com/x1colegal/SukiSU-S24/releases).
 
-Open Actions, select the workflow, choose Run workflow and download artifacts from the individual run page. These dedicated workflows upload Actions artifacts, not automatic GitHub Releases.
+Each release may include:
 
-## EZIF kernel
-
-- Samsung source: [dx4m/android-kernel-samsung-e1s at dbb1ce4](https://github.com/dx4m/android-kernel-samsung-e1s/tree/dbb1ce47f0ea615acb2a8e70555c5347206016c6).
-- Firmware patch level: EZIF, checked against the source Makefile.
-- SukiSU Nova: built-in integration using the upstream setup script and builtin branch; the resolved revision is recorded in diagnostics, not pinned by this workflow.
-- SUSFS enabled; BBG disabled.
-- SELinux hotfix: guards against an unavailable initial policy, defers rule installation and gates SID/credential initialization. This is a local experimental modification, not an upstream fix.
-- KSU_DEBUG enabled and MODULE_SIG_PROTECT disabled for diagnostics and module compatibility. These changes alter security properties.
-- Persistent ccache (2 GB limit), with cache statistics and a fixed build timestamp.
-
-Artifacts:
-
-| Name | Contents |
+| File | Description |
 | --- | --- |
-| SM-S921B-EZIF-SukiSU-Nova | AK3-Kernel.zip and SHA256SUMS.txt (no standalone boot.img or boot.img.tar) |\n| SukiSU-Manager-arm64-v2 | Manager APK, certificate report and checksums |
-| EZIF-diagnostics | Kernel configuration, Module.symvers, module list, SukiSU revision and patched kernel-side sources, cache statistics |
+| `AK3-Kernel.zip` | AnyKernel3 package for the SM-S921B EZIF kernel |
+| `Manager.apk` | Matching ARM64 SukiSU Nova Manager |
+ 
+Build logs, kernel configuration, module information and checksums are available from the corresponding [GitHub Actions run](https://github.com/x1colegal/SukiSU-S24/actions).
 
-A previous build ([run #7](https://github.com/x1colegal/kernel-buildscript-e1s/actions/runs/51502789176)) booted on the maintainer's SM-S921B and restored Wi-Fi and Manager recognition. This is not a guarantee for other builds or devices. Module startup and installation subsequently exposed a userspace UAPI mismatch.
+## Installation
 
-## Manager and ksud
+1. Confirm that the device is **SM-S921B (e1s)** and is running firmware compatible with the EZIF kernel build.
+2. Keep a known-good copy of the original boot-related images and a working recovery method.
+3. Download `AK3-Kernel.zip` from the selected release.
+4. Flash the ZIP using a compatible recovery and follow the installer's on-screen result.
+5. Install the matching `Manager.apk` from the same release.
+6. Reboot and verify that the device, root integration, connectivity and essential hardware functions work as expected.
 
-The kernel reported UAPI 7 while the installed official userspace reported UAPI 6:
+Do not flash this package on other Galaxy S24 variants or unrelated devices. A successful build does not guarantee compatibility with a different firmware revision.
 
-```text
-UAPI version mismatch: kernel=7, ksud=6. Please update KernelSU!
-```
+## Building
 
-The dedicated EZIF kernel workflow now builds the matching Manager and ksud in the same run as the kernel.
+The dedicated EZIF workflow builds the kernel and matching Manager together:
 
-- Upstream: [SukiSU-Nova/SukiSU-Nova](https://github.com/SukiSU-Nova/SukiSU-Nova).
-- Exact source revision: [4d2be92086794b33afad813e7e032dab99a97623](https://github.com/SukiSU-Nova/SukiSU-Nova/tree/4d2be92086794b33afad813e7e032dab99a97623).
-- [Manager source](https://github.com/SukiSU-Nova/SukiSU-Nova/tree/4d2be92086794b33afad813e7e032dab99a97623/manager) and [ksud source](https://github.com/SukiSU-Nova/SukiSU-Nova/tree/4d2be92086794b33afad813e7e032dab99a97623/userspace/ksud).
-- The workflow checks UAPI 7 in the upstream header, restricts the Manager to ARM64, builds ksud with Rust and embeds it as libksud.so.
-- Java 21, Android SDK 37.2, NDK 30.0.16248370 and Gradle are used by the current recipe. SDK availability and successful compilation are not guaranteed.
-- The APK is built from the pinned upstream Manager source, then signed with the maintainer's persistent private certificate using APK Signature Scheme v2 only (v1 and v3 disabled). The workflow verifies the exact SHA-256 certificate fingerprint before packaging it. The private keystore and password are GitHub Actions secrets and are never included in artifacts.
+- [Build SukiSU Nova for EZIF](https://github.com/x1colegal/SukiSU-S24/actions/workflows/build_ezif_sukisu.yml)
+- [Build Manager](https://github.com/x1colegal/SukiSU-S24/actions/workflows/build_sukisu_manager.yml)
 
-| Artifact | Intended contents |
-| --- | --- |
-| ksud-arm64-uapi7 | ARM64 ksud, license and source archive |
-| Manager-arm64-uapi7-v2 | APK signed with the persistent v2 certificate, certificate report and SHA-256 checksums |
-| SukiSU-Nova-Source | Source archive and SHA-256 checksum |
+The workflow pins the Samsung kernel source revision and the SukiSU Nova Manager source revision, applies the project-specific build integration, verifies the Manager signing certificate, and uploads the resulting artifacts.
 
-The source archive is prepared before toolchain installation and contains tracked upstream files, submodule files, the local Gradle modification, build workflow, revision metadata and upstream license notices. Artifact creation and device compatibility must be checked for each run; a successful source upload does not establish a successful binary build.
+For local builds, the inherited build scripts are provided in this repository. Their generic options are not a substitute for the dedicated EZIF workflow configuration.
 
+## Source and credits
 
-### Automatic Manager installation
+- **Samsung kernel source:** [dx4m/android-kernel-samsung-e1s](https://github.com/dx4m/android-kernel-samsung-e1s)
+- **SukiSU Nova:** [SukiSU-Nova/SukiSU-Nova](https://github.com/SukiSU-Nova/SukiSU-Nova)
+- **SUSFS:** [simonpunk/susfs4ksu](https://gitlab.com/simonpunk/susfs4ksu)
+- **Original build scripts:** [dx4m/kernel-buildscript-e1s](https://github.com/dx4m/kernel-buildscript-e1s)
+- **Android kernel infrastructure:** [AOSP](https://android.googlesource.com/kernel/manifest/)
 
-The dedicated EZIF workflow builds the ARM64 Manager and ksud alongside the kernel and signs the APK with the persistent v2 certificate. It embeds the APK in the AnyKernel3 package as `Manager.apk`.
+Samsung, Linux, SukiSU Nova, SUSFS and other third-party components retain their respective copyrights and licenses. See the repository license files and upstream notices for details.
 
-When the AnyKernel3 ZIP is flashed, its installer stages the APK and a small KernelSU module under `/data/adb/modules/sukisu-manager-installer`. The module's service waits until Android reports `sys.boot_completed=1`, then installs or updates `com.sukisu.nova` through Android Package Manager. A SHA-256 marker prevents reinstalling the same APK on every boot; a later kernel ZIP update replaces the staged APK and triggers an update on the next boot. The installation log is `/data/adb/ksu/manager-install.log`.
+## Disclaimer
 
-**Image output and ramdisk handling:** the kernel build no longer creates standalone `boot.img` or `boot.img.tar`. It produces only `AK3-Kernel.zip` for installation. AnyKernel3 reads the device's existing boot partition, unpacks it, replaces the kernel payload with the newly built `Image`, and repacks/flashes it, preserving the ramdisk already present in that boot image. The Manager installer is staged as a KernelSU module in `/data/adb/modules` and runs after Android completes boot. This is not a raw Odin `.img` workflow: Odin cannot execute AnyKernel scripts. A separate Odin package that safely updates the Samsung `init_boot` ramdisk has not been implemented.
+This project is provided as-is, without warranty. Custom kernels, root modifications and recovery flashing can cause data loss, boot failures, reduced security, warranty or Knox implications, or loss of device functionality. You are responsible for checking compatibility, maintaining backups and deciding whether to install the software.
 
-## Local kernel builds (generic upstream scripts)
-
-Use Linux with sufficient storage (approximately 100 GB or more recommended). Install dependencies with the inherited install_dep.sh script.
-
-```sh
-git clone https://github.com/x1colegal/kernel-buildscript-e1s.git
-cd kernel-buildscript-e1s
-chmod +x *.sh
-./install_dep.sh
-./setup_buildchain.sh --enable-suki --enable-susfs
-./build_kernel.sh
-```
-
-Other inherited options include --enable-ksu, --enable-ksu-next, --disable-ksu, --disable-susfs and --cleanKernel. Consult each script's --help. Generic local builds do not automatically apply the dedicated EZIF workflow's pinning, hotfix or cache changes.
-
-## Compatibility and safety
-
-Only the SM-S921B EZIF configuration is the target of the dedicated kernel workflow. Other firmware, models and generic local builds are not validated by this project. Keep original boot and init_boot images and a working recovery method. Do not assume that flashing a kernel removes an existing Magisk installation in init_boot. Verify checksums and firmware compatibility before flashing. Root, modified boot images and disabled protections can affect security, Knox and device functionality.
-
-## Licensing and corresponding source
-
-- Repository build scripts and local modifications: [GNU GPL v3](LICENSE).
-- SukiSU Nova Manager and ksud: upstream [GNU GPL v3](LICENSE_MANAGER), copied verbatim from the pinned upstream revision. This file is not a new license or a claim of ownership.
-- Samsung/Linux kernel, SUSFS, dependencies and other upstream components retain their own applicable licenses and copyright notices. The repository license does not relicense third-party components.
-- Manager/ksud artifacts are intended to carry their corresponding source archive and build recipe. Preserve these together when redistributing binaries, including applicable notices and any further changes.
-- Kernel source references and local patch recipes are documented above; diagnostics contain additional build-specific material. These references and diagnostics alone are not a guarantee of complete corresponding source for every kernel binary. Anyone redistributing a kernel must ensure the exact corresponding source and required build scripts are available under the applicable licenses.
-- Actions artifacts expire. If distributing binaries elsewhere, retain and provide the corresponding source for the applicable distribution period; do not rely solely on expiring links.
-
-## Credits and upstream projects
-
-- [dx4m](https://github.com/dx4m) — original S24 build scripts and kernel source repository.
-- [Samsung Open Source Release Center](https://opensource.samsung.com/) — Samsung kernel sources.
-- [Luciiuss](https://github.com/Luciiuss) — earlier build scripts and kernel work.
-- [SukiSU Nova](https://github.com/SukiSU-Nova/SukiSU-Nova), [KernelSU](https://github.com/tiann/KernelSU), [KernelSU-Next](https://github.com/pershoot/KernelSU-Next) and [SUSFS](https://gitlab.com/simonpunk/susfs4ksu) — upstream root and filesystem projects.
-- [AOSP](https://android.googlesource.com/kernel/manifest/) — Android kernel build infrastructure.
-- x1colegal — fork maintenance, EZIF workflow adaptations and independent userspace build recipe.
-
-Report fork-specific build problems in this repository's [Issues](https://github.com/x1colegal/kernel-buildscript-e1s/issues), including the workflow run, firmware and relevant logs.
+Report project-specific issues through [GitHub Issues](https://github.com/x1colegal/SukiSU-S24/issues). Include the exact release, firmware version and relevant logs.
