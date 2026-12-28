@@ -16,7 +16,6 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-    environment: 'manager keystrores'
     timeout-minutes: 120
     env:
       CCACHE_DIR: ${{ github.workspace }}/.ccache-ezif
@@ -308,25 +307,8 @@ jobs:
       - name: Build arm64 ksud and Manager APK
         working-directory: manager-src
         shell: bash
-        env:
-          EZIF_MANAGER_SIGNING_PEM: ${{ secrets.EZIF_MANAGER_SIGNING_PEM }}
         run: |
           set -euo pipefail
-          test -n "$EZIF_MANAGER_SIGNING_PEM"
-          umask 077
-          SIGNING_DIR="$(mktemp -d "$RUNNER_TEMP/ezif-signing.XXXXXX")"
-          trap 'rm -rf -- "$SIGNING_DIR"' EXIT
-          printf '%s\n' "$EZIF_MANAGER_SIGNING_PEM" > "$SIGNING_DIR/manager.pem"
-          unset EZIF_MANAGER_SIGNING_PEM
-          export EZIF_MANAGER_STORE="$SIGNING_DIR/manager.p12"
-          export EZIF_MANAGER_PASSWORD="$(openssl rand -hex 32)"
-          echo "::add-mask::$EZIF_MANAGER_PASSWORD"
-          openssl pkcs12 -export -in "$SIGNING_DIR/manager.pem" \
-            -name sukisu-manager -out "$EZIF_MANAGER_STORE" -passout env:EZIF_MANAGER_PASSWORD
-          keytool -exportcert -keystore "$EZIF_MANAGER_STORE" -storetype PKCS12 \
-            -storepass:env EZIF_MANAGER_PASSWORD -alias sukisu-manager \
-            -file "$GITHUB_WORKSPACE/manager-cert.der"
-          rm -f "$SIGNING_DIR/manager.pem"
           source .github/scripts/setup-rust-build.sh aarch64-linux-android 26
           cargo build --target "$TRIPLE" --release --manifest-path userspace/ksud/Cargo.toml
           mkdir -p manager/app/src/main/jniLibs/arm64-v8a
@@ -345,11 +327,6 @@ jobs:
           assert s.count(marker) == 1
           s = s.replace(marker, """    signingConfigs {
                   getByName("debug") {
-                      storeFile = file(System.getenv("EZIF_MANAGER_STORE"))
-                      storePassword = System.getenv("EZIF_MANAGER_PASSWORD")
-                      keyAlias = "sukisu-manager"
-                      keyPassword = System.getenv("EZIF_MANAGER_PASSWORD")
-                      storeType = "PKCS12"
                       enableV1Signing = false
                       enableV2Signing = true
                       enableV3Signing = false
@@ -375,10 +352,11 @@ jobs:
           grep -Fx 'Verified using v3 scheme (APK Signature Scheme v3): false' manager-dist/certificate.txt
           (cd manager-dist && sha256sum Manager-arm64-uapi7-v2.apk > SHA256SUMS.txt)
 
-      - name: Bind kernel to the signed Manager certificate
+      - name: Bind kernel to Gradle debug certificate
         shell: bash
         run: |
           set -euo pipefail
+          keytool -exportcert -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey -file manager-cert.der
           CERT_HASH="$(sha256sum manager-cert.der | cut -d ' ' -f1)"
           grep -Fi "certificate SHA-256 digest: $CERT_HASH" manager-src/manager-dist/certificate.txt
           cat >> .ezif-selinux-fix.py <<'PY'
