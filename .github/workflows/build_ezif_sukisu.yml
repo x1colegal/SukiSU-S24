@@ -53,6 +53,7 @@ jobs:
           set -euo pipefail
           git -C kernelbuild/common rev-parse HEAD
           git -C kernelbuild/common log -1 --format='%H %s'
+          grep -q "cannot decode symbol" kernelbuild/common/tools/bpf/resolve_btfids/main.c
           grep -n 'RESOLVE_BTFIDS.*-vv vmlinux' kernelbuild/common/scripts/link-vmlinux.sh
 
       - name: Prepare imported kernel and preserve build configuration
