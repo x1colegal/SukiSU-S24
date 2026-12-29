@@ -95,7 +95,7 @@ jobs:
           script = script.replace(original,
               'ARGS=("CC=ccache clang" LD=ld.lld ARCH=arm64 LLVM=1 LLVM_IAS=1)')
           script = script.replace('${ARGS}', '"${ARGS[@]}"')
-          marker = '# Compile\n'
+          marker = '# Compile. Never accept an Image left behind by a previous/cached build.\n'
           if script.count(marker) != 1:
               raise SystemExit('Expected one Kbuild entry point')
           script = script.replace(marker, '''# Force BBRv3 explicitly; merged Samsung configs may retain DEFAULT_BBR.
