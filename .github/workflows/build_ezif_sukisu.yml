@@ -1,5 +1,5 @@
 name: Build SukiSU Nova for EZIF
-# Build: compile the fully integrated EZIF source tree (SUSFS, ZSTD, BBRv1 + BBRv3).
+# Build: compile the fully integrated EZIF source tree (SUSFS, ZSTD, BBRv1).
 
 on:
   workflow_dispatch:
@@ -67,35 +67,21 @@ jobs:
               "EZIF patchlevel": ("kernelbuild/common/Makefile", "SAMPATCHLEVEL = EZIF"),
               "SukiSU SELinux integration": ("kernelbuild/common/KernelSU/kernel/selinux/rules.c", "ksu_ezif_rules_active"),
               "SUSFS implementation": ("kernelbuild/common/fs/susfs.c", "susfs_init"),
-              "BBRv3 implementation": ("kernelbuild/common/net/ipv4/tcp_bbrv3.c", "BBR_BW_PROBE_UP"),
-              "BBRv3 version": ("kernelbuild/common/net/ipv4/tcp_bbrv3.c", "#define BBR_VERSION"),
-              "BBRv3 registration": ("kernelbuild/common/net/ipv4/tcp_bbrv3.c", '"bbrv3"'),
-              "BBRv3 unique BTF kfunc set": ("kernelbuild/common/net/ipv4/tcp_bbrv3.c", "BTF_SET8_START(tcp_bbrv3_check_kfunc_ids)"),
+              "ZRAM runtime default": ("kernelbuild/common/drivers/block/zram/zram_drv.c", "default_compressor = CONFIG_ZRAM_DEF_COMP"),
               "BBRv1 registration": ("kernelbuild/common/net/ipv4/tcp_bbr.c", '"bbr"'),
-              "BBRv1 distinct from v3": ("kernelbuild/common/net/ipv4/tcp_bbr.c", "BBR_BW_PROBE_UP"),
               "SUSFS Kconfig": ("kernelbuild/common/KernelSU/kernel/Kconfig", "config KSU_SUSFS"),
               "SUSFS header": ("kernelbuild/common/include/linux/susfs.h", "susfs"),
               "SUSFS definitions": ("kernelbuild/common/include/linux/susfs_def.h", "susfs"),
-              "BBRv3 Kconfig": ("kernelbuild/common/net/ipv4/Kconfig", "config TCP_CONG_BBRV3"),
-              "BBRv3 Makefile": ("kernelbuild/common/net/ipv4/Makefile", "tcp_bbrv3.o"),
-              "BBRv3 default": ("kernelbuild/common/arch/arm64/configs/e1s_defconfig", 'CONFIG_DEFAULT_TCP_CONG="bbrv3"'),
               "ZSTD default": ("kernelbuild/common/arch/arm64/configs/e1s_defconfig", 'CONFIG_ZRAM_DEF_COMP="zstd"'),
               "SUSFS enabled": ("kernelbuild/common/arch/arm64/configs/e1s_defconfig", "CONFIG_KSU_SUSFS=y"),
           }
           for label, (filename, needle) in checks.items():
               content = Path(filename).read_text()
-              if label == "BBRv1 distinct from v3":
-                  ok = needle not in content
-              else:
-                  ok = needle in content
+              ok = needle in content
               print(f"{'OK' if ok else 'FAIL'}: {label}")
               if not ok:
                   raise SystemExit(f"Integrated source check failed: {label}")
-          bbrv3 = Path("kernelbuild/common/net/ipv4/tcp_bbrv3.c").read_text()
-          if "tcp_bbr_check_kfunc_ids" in bbrv3:
-              raise SystemExit("BBRv3 still collides with BBRv1 BTF kfunc set")
-          if "#define BBR_VERSION" not in bbrv3 or "3" not in bbrv3.split("#define BBR_VERSION",1)[1][:20]:
-              raise SystemExit("BBRv3 version is not 3")
+          assert not Path('kernelbuild/common/net/ipv4/tcp_bbrv3.c').exists()
           PY
           python3 - <<'PY'
           from pathlib import Path
@@ -110,25 +96,22 @@ jobs:
           marker = '# Compile. Never accept an Image left behind by a previous/cached build.\n'
           if script.count(marker) != 1:
               raise SystemExit('Expected one Kbuild entry point')
-          script = script.replace(marker, '''# Force BBRv3 explicitly; merged Samsung configs may retain DEFAULT_BBR.
+          script = script.replace(marker, '''# Select original BBRv1.
           "${KERNEL_DIR}/scripts/config" --file "${CONFIG_FILE}" \\
-              -e TCP_CONG_ADVANCED -e TCP_CONG_BBR -e TCP_CONG_BBRV3 \\
-              -e DEFAULT_BBRV3 -d DEFAULT_BBR --set-str DEFAULT_TCP_CONG bbrv3
+              -e TCP_CONG_ADVANCED -e TCP_CONG_BBR \\
+              -e DEFAULT_BBR --set-str DEFAULT_TCP_CONG bbr
           # EZIF diagnostic configuration
           make -C "${KERNEL_DIR}" O="${OUTPUT_DIR}" "${ARGS[@]}" olddefconfig || exit 1
           grep -qx 'CONFIG_KSU_DEBUG=y' "${CONFIG_FILE}" || exit 1
-          for option in ZRAM_DEF_COMP_ZSTD CRYPTO_LZO CRYPTO_LZ4 CRYPTO_ZSTD CRYPTO_LZ4HC TCP_CONG_ADVANCED TCP_CONG_BBR NET_SCH_FQ TCP_CONG_BBRV3 NETFILTER NETFILTER_ADVANCED NF_CONNTRACK NF_NAT IP6_NF_IPTABLES IP6_NF_NAT IP6_NF_TARGET_MASQUERADE; do grep -qx "CONFIG_$option=y" "${CONFIG_FILE}" || { echo "Missing CONFIG_$option"; exit 1; }; done
+          for option in ZRAM_DEF_COMP_ZSTD CRYPTO_LZO CRYPTO_LZ4 CRYPTO_ZSTD CRYPTO_LZ4HC TCP_CONG_ADVANCED TCP_CONG_BBR NET_SCH_FQ NETFILTER NETFILTER_ADVANCED NF_CONNTRACK NF_NAT IP6_NF_IPTABLES IP6_NF_NAT IP6_NF_TARGET_MASQUERADE; do grep -qx "CONFIG_$option=y" "${CONFIG_FILE}" || { echo "Missing CONFIG_$option"; exit 1; }; done
           grep -qx 'CONFIG_ZRAM=y' "${CONFIG_FILE}" || exit 1
           grep -qx 'CONFIG_ZSMALLOC=y' "${CONFIG_FILE}" || exit 1
           grep -qx 'CONFIG_ZRAM_DEF_COMP="zstd"' "${CONFIG_FILE}" || exit 1
           grep -qx 'CONFIG_ZRAM_DEF_COMP_ZSTD=y' "${CONFIG_FILE}" || exit 1
           grep -qx '# CONFIG_NF_TABLES is not set' "${CONFIG_FILE}" || exit 1
-          grep -qx 'CONFIG_DEFAULT_TCP_CONG="bbrv3"' "${CONFIG_FILE}" || exit 1
-          grep -q '^obj-.*CONFIG_TCP_CONG_BBRV3.*tcp_bbrv3.o' "${KERNEL_DIR}/net/ipv4/Makefile" || exit 1
-          grep -q '\.name[[:space:]]*= "bbrv3"' "${KERNEL_DIR}/net/ipv4/tcp_bbrv3.c" || exit 1
           grep -q '\.name[[:space:]]*= "bbr"' "${KERNEL_DIR}/net/ipv4/tcp_bbr.c" || exit 1
+          grep -qx 'CONFIG_DEFAULT_TCP_CONG="bbr"' "${CONFIG_FILE}" || exit 1
           grep -qx 'CONFIG_TCP_CONG_BBR=y' "${CONFIG_FILE}" || exit 1
-          grep -qx 'CONFIG_TCP_CONG_BBRV3=y' "${CONFIG_FILE}" || exit 1
           grep -qx 'CONFIG_KSU_SUSFS=y' "${CONFIG_FILE}" || exit 1
           grep -qx 'CONFIG_KSU_SUSFS_INLINE_HOOK=y' "${CONFIG_FILE}" || exit 1
           # Compile
