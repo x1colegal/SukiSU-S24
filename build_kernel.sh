@@ -309,18 +309,24 @@ echo "LOCALVERSION: $LOCALVERSION"
 sed -i 's/echo "+"$/echo ""/' "$KERNEL_DIR/scripts/setlocalversion"
 trap 'sed -i "s/echo \"\"$/echo \"+\"/" "$KERNEL_DIR/scripts/setlocalversion"' EXIT
 
-# Compile
-KBUILD_BUILD_USER="build-user" KBUILD_BUILD_HOST="build-host" make -j"$(nproc)" \
+# Compile. Never accept an Image left behind by a previous/cached build.
+rm -f "${OUTPUT_DIR}/arch/arm64/boot/Image"
+if ! KBUILD_BUILD_USER="build-user" KBUILD_BUILD_HOST="build-host" make -j"$(nproc)" \
      -C "${KERNEL_DIR}" \
      O="${OUTPUT_DIR}" \
      ${ARGS} \
      TARGET_SOC="${TARGETSOC}" \
-     EXTRA_CFLAGS:=" -I$KERNEL_DIR/drivers/ufs/host/s5e9945/ -I$KERNEL_DIR/arch/arm64/kvm/hyp/include -DCFG80211_SINGLE_NETDEV_MULTI_LINK_SUPPORT -DTARGET_SOC=${TARGETSOC} -Wno-error=fortify-source"
+     EXTRA_CFLAGS:=" -I$KERNEL_DIR/drivers/ufs/host/s5e9945/ -I$KERNEL_DIR/arch/arm64/kvm/hyp/include -DCFG80211_SINGLE_NETDEV_MULTI_LINK_SUPPORT -DTARGET_SOC=${TARGETSOC} -Wno-error=fortify-source"; then
+    echo "[❌] Kernel build command failed; refusing to package any stale Image."
+    trap - EXIT
+    sed -i 's/echo ""$/echo "+"/' "$KERNEL_DIR/scripts/setlocalversion"
+    exit 1
+fi
 
 trap - EXIT
 sed -i 's/echo ""$/echo "+"/' "$KERNEL_DIR/scripts/setlocalversion"
 
-if [ -e $OUTPUT_DIR/arch/arm64/boot/Image ]; then
+if [ -s "${OUTPUT_DIR}/arch/arm64/boot/Image" ]; then
 	echo "[✅] Kernel build finished."
 	# Keep the existing device ramdisk: AnyKernel3 splits the on-device boot image,
 	# replaces only the kernel payload, then repacks and flashes it.
