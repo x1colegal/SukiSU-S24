@@ -56,5 +56,5 @@ jobs:
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "$RELEASE_DIR/AK3-Kernel.zip" "$RELEASE_DIR/Manager.apk" "$RELEASE_DIR/SHA256SUMS.txt" --clobber
           else
-            gh release create "$TAG" "$RELEASE_DIR/AK3-Kernel.zip" "$RELEASE_DIR/Manager.apk" "$RELEASE_DIR/SHA256SUMS.txt" --target 9c4138fad1cbc68468c3403712b3a6abf5755c25 --title "v1.0" --latest --notes "$NOTES"
+            gh release create "$TAG" "$RELEASE_DIR/AK3-Kernel.zip" "$RELEASE_DIR/Manager.apk" "$RELEASE_DIR/SHA256SUMS.txt" --target main --title "v1.0" --latest --notes "$NOTES"
           fi
