@@ -15,13 +15,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Download verified Build 66 artifact
+      - name: Download verified Build 81 artifact
         uses: actions/download-artifact@v4
         with:
           name: SM-S921B-EZIF-SukiSU-Nova
           path: ${{ runner.temp }}/artifact
-          repository: x1colegal/kernel-buildscript-e1s
-          run-id: 52225909672
+          repository: x1colegal/SukiSU-S24
+          run-id: 52434087708
           github-token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Prepare release assets
@@ -37,6 +37,8 @@ jobs:
           cp "${RUNNER_TEMP}/artifact/SHA256SUMS.txt" "${RUNNER_TEMP}/release/SHA256SUMS.txt"
           cd "${RUNNER_TEMP}/release"
           sha256sum -c SHA256SUMS.txt
+          unzip -tq AK3-Kernel.zip
+          unzip -tq Manager.apk
           echo "RELEASE_DIR=${RUNNER_TEMP}/release" >> "$GITHUB_ENV"
 
       - name: Create GitHub Release and upload assets
@@ -45,8 +47,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          TAG="build-66"
-          NOTES="SukiSU S24 — Samsung Galaxy S24 Exynos (SM-S921B / e1s), EZIF kernel build #66.
+          TAG="v1.0"
+          NOTES="SukiSU S24 — Samsung Galaxy S24 Exynos (SM-S921B / e1s), EZIF kernel build #81. BBRv1 and ZSTD verified at runtime on SM-S921B; SUSFS included.
 
           Includes the AnyKernel3 kernel package and the matching ARM64 SukiSU Nova Manager (UAPI 7).
 
@@ -54,5 +56,5 @@ jobs:
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "$RELEASE_DIR/AK3-Kernel.zip" "$RELEASE_DIR/Manager.apk" "$RELEASE_DIR/SHA256SUMS.txt" --clobber
           else
-            gh release create "$TAG" "$RELEASE_DIR/AK3-Kernel.zip" "$RELEASE_DIR/Manager.apk" "$RELEASE_DIR/SHA256SUMS.txt" --title "SukiSU S24 — Build #66" --notes "$NOTES"
+            gh release create "$TAG" "$RELEASE_DIR/AK3-Kernel.zip" "$RELEASE_DIR/Manager.apk" "$RELEASE_DIR/SHA256SUMS.txt" --target 9c4138fad1cbc68468c3403712b3a6abf5755c25 --title "v1.0" --latest --notes "$NOTES"
           fi
