@@ -98,7 +98,11 @@ jobs:
           marker = '# Compile\n'
           if script.count(marker) != 1:
               raise SystemExit('Expected one Kbuild entry point')
-          script = script.replace(marker, '''# EZIF diagnostic configuration
+          script = script.replace(marker, '''# Force BBRv3 explicitly; merged Samsung configs may retain DEFAULT_BBR.
+          "${KERNEL_DIR}/scripts/config" --file "${CONFIG_FILE}" \\
+              -e TCP_CONG_ADVANCED -e TCP_CONG_BBR -e TCP_CONG_BBRV3 \\
+              -e DEFAULT_BBRV3 -d DEFAULT_BBR --set-str DEFAULT_TCP_CONG bbrv3
+          # EZIF diagnostic configuration
           make -C "${KERNEL_DIR}" O="${OUTPUT_DIR}" "${ARGS[@]}" olddefconfig || exit 1
           grep -qx 'CONFIG_KSU_DEBUG=y' "${CONFIG_FILE}" || exit 1
           for option in ZRAM_DEF_COMP_ZSTD CRYPTO_LZO CRYPTO_LZ4 CRYPTO_ZSTD CRYPTO_LZ4HC TCP_CONG_ADVANCED TCP_CONG_BBR NET_SCH_FQ TCP_CONG_BBRV3 NETFILTER NETFILTER_ADVANCED NF_CONNTRACK NF_NAT IP6_NF_IPTABLES IP6_NF_NAT IP6_NF_TARGET_MASQUERADE; do grep -qx "CONFIG_$option=y" "${CONFIG_FILE}" || { echo "Missing CONFIG_$option"; exit 1; }; done
