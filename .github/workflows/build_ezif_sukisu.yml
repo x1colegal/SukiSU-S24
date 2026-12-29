@@ -70,6 +70,7 @@ jobs:
               "BBRv3 implementation": ("kernelbuild/common/net/ipv4/tcp_bbrv3.c", "BBR_BW_PROBE_UP"),
               "BBRv3 version": ("kernelbuild/common/net/ipv4/tcp_bbrv3.c", "#define BBR_VERSION"),
               "BBRv3 registration": ("kernelbuild/common/net/ipv4/tcp_bbrv3.c", '"bbrv3"'),
+              "BBRv3 unique BTF kfunc set": ("kernelbuild/common/net/ipv4/tcp_bbrv3.c", "BTF_SET8_START(tcp_bbrv3_check_kfunc_ids)"),
               "BBRv1 registration": ("kernelbuild/common/net/ipv4/tcp_bbr.c", '"bbr"'),
               "BBRv1 distinct from v3": ("kernelbuild/common/net/ipv4/tcp_bbr.c", "BBR_BW_PROBE_UP"),
               "SUSFS Kconfig": ("kernelbuild/common/KernelSU/kernel/Kconfig", "config KSU_SUSFS"),
@@ -91,6 +92,8 @@ jobs:
               if not ok:
                   raise SystemExit(f"Integrated source check failed: {label}")
           bbrv3 = Path("kernelbuild/common/net/ipv4/tcp_bbrv3.c").read_text()
+          if "tcp_bbr_check_kfunc_ids" in bbrv3:
+              raise SystemExit("BBRv3 still collides with BBRv1 BTF kfunc set")
           if "#define BBR_VERSION" not in bbrv3 or "3" not in bbrv3.split("#define BBR_VERSION",1)[1][:20]:
               raise SystemExit("BBRv3 version is not 3")
           PY
