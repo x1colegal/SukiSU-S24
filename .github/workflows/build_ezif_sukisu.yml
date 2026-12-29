@@ -47,6 +47,14 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
+      - name: Record exact integrated kernel revision
+        shell: bash
+        run: |
+          set -euo pipefail
+          git -C kernelbuild/common rev-parse HEAD
+          git -C kernelbuild/common log -1 --format='%H %s'
+          grep -n 'RESOLVE_BTFIDS.*-vv vmlinux' kernelbuild/common/scripts/link-vmlinux.sh
+
       - name: Prepare imported kernel and preserve build configuration
         shell: bash
         run: |
